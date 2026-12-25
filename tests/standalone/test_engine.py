@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -88,8 +88,14 @@ def test_weather_failure_reuses_the_last_fetch_then_gives_up_without_one(tmp_pat
         return weather
 
     engine, first = run_engine(tmp_path, Source(), weather_fn=flaky)
+    engine._clock = lambda: NOW + timedelta(hours=1)  # old enough to ask again
     second = asyncio.run(engine.refresh())
     assert second.weather_reused and not first.weather_reused
+
+    # A day later the series is too old to stand in for an answer.
+    engine._clock = lambda: NOW + timedelta(hours=25)
+    with pytest.raises(RefreshError):
+        asyncio.run(engine.refresh())
 
     with pytest.raises(RefreshError):
         run_engine(tmp_path / "x", Source(), weather_fn=lambda: None)
@@ -119,3 +125,42 @@ def test_views_serialise(tmp_path: Path):
     # Half-hour averages of the 15-minute points keep the energy: compare tomorrow's total.
     tomorrow = [f for f in solcast if "2026-10-08T13:30" <= f["period_end"] <= "2026-10-09T13:00"]
     assert sum(f["pv_estimate"] * 0.5 for f in tomorrow) == pytest.approx(snap.summary.days[1].energy_kwh, rel=0.01)
+
+
+def _counting_engine(tmp_path: Path):
+    settings = parse_settings(base_config(), tmp_path)
+    calls = []
+
+    async def fetch(session, lat, lon, **kw):
+        calls.append(kw["past_days"])
+        return make_weather(clock["now"], past_days=kw["past_days"])
+
+    clock = {"now": NOW}
+    engine = Engine(settings, Source(), session=None, weather_fetcher=fetch, clock=lambda: clock["now"])
+    return engine, calls, clock
+
+
+def test_weather_is_fetched_once_then_only_completed(tmp_path: Path):
+    engine, calls, clock = _counting_engine(tmp_path)
+    asyncio.run(engine.refresh())
+    assert calls == [60]
+    # Half an hour later the series in hand is served as it is.
+    clock["now"] = NOW + timedelta(minutes=30)
+    asyncio.run(engine.refresh())
+    assert calls == [60]
+    # An hour later only the last days are asked for again.
+    clock["now"] = NOW + timedelta(hours=1)
+    asyncio.run(engine.refresh())
+    assert calls == [60, 2]
+
+
+def test_a_restart_takes_up_the_weather_on_disk(tmp_path: Path):
+    engine, calls, _ = _counting_engine(tmp_path)
+    asyncio.run(engine.refresh())
+    assert (tmp_path / "data" / "state" / "weather.json").exists()
+    again, calls2, clock = _counting_engine(tmp_path)
+    asyncio.run(again.refresh())
+    assert calls2 == []
+    clock["now"] = NOW + timedelta(hours=3)
+    asyncio.run(again.refresh())
+    assert calls2 == [2]

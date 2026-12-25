@@ -42,8 +42,18 @@ from custom_components.helios_forecast.consumption import (
     build_consumption_profile,
 )
 from custom_components.helios_forecast.curtailment import flag_curtailed
-from custom_components.helios_forecast.forecast import ForecastPoint, build_forecast_series
-from custom_components.helios_forecast.openmeteo import WeatherSeries, fetch_weather
+from custom_components.helios_forecast.forecast import ForecastPoint, build_forecast_series, hardware_power_limit_w
+from custom_components.helios_forecast.openmeteo import (
+    LIGHT_MODELS,
+    WeatherSeries,
+    fetch_weather,
+    is_continuous,
+    merge_weather,
+    pick_models_for_location,
+    series_from_dict,
+    series_to_dict,
+)
+from custom_components.helios_forecast.refresh import REUSE_MAX_AGE, WEATHER_MAX_AGE, past_days_needed
 from custom_components.helios_forecast.reliability import SKILL_WINDOW_DAYS, Reliability, compute_reliability
 from custom_components.helios_forecast.solar.power import PvLayout
 from custom_components.helios_forecast.solar.residual import (
@@ -52,6 +62,7 @@ from custom_components.helios_forecast.solar.residual import (
     SkyResidualInput,
     build_sky_residual_map,
 )
+from custom_components.helios_forecast.solar.snow import snowy_hours
 from custom_components.helios_forecast.statistics import observed_snapshot
 from custom_components.helios_forecast.summary import ForecastSummary, summarize
 from custom_components.helios_forecast.trend import TodayTrend, TrendReference, compute_trend, should_capture
@@ -117,6 +128,11 @@ class Engine:
         self.snapshot: Optional[Snapshot] = None
         self.last_error: Optional[str] = None
         self._weather: Optional[WeatherSeries] = None
+        # When the series in hand was fetched, and for which place and models (coordinator._weather):
+        # kept on disk so that a restart does not ask Open-Meteo for the whole learning window again.
+        self._weather_fetched_at: Optional[datetime] = None
+        self._weather_place: Optional[str] = None
+        self._weather_loaded = False
         self._lock = asyncio.Lock()
         self._last_archive_hour: Optional[datetime] = None
         self._archive_points: List[ForecastPoint] = []
@@ -125,6 +141,7 @@ class Engine:
         state_dir = settings.data_dir / "state"
         self._trend_store = JsonStore(state_dir / "trend.json")
         self._skill_store = JsonStore(state_dir / "day_ahead.json")
+        self._weather_store = JsonStore(state_dir / "weather.json")
         self._trend_ref: Optional[TrendReference] = None
         self._trend_loaded = False
         self._day_ahead: Dict[date, float] = {}
@@ -153,9 +170,7 @@ class Engine:
         cap = inverter_max_w_from_config(data)
         problems = check_config(data, self.settings.latitude, self.settings.longitude)
 
-        weather_task = asyncio.ensure_future(
-            self._fetch_weather(self._session, lat, lon, past_days=LEARN_DAYS, forecast_days=FORECAST_DAYS + 1)
-        )
+        weather_task = asyncio.ensure_future(self._weather_for(lat, lon))
         # The source sync and the weather fetch hit different services; run them side by side.
         try:
             await self.source.sync(self._clock(), LEARN_DAYS)
@@ -165,19 +180,18 @@ class Engine:
         timings["source_s"] = loop.time() - t0
 
         reused = False
+        failure, cause = "Open-Meteo returned no weather data", None
         try:
             weather = await weather_task
-        except Exception as err:  # noqa: BLE001
-            if self._weather is None:
-                raise RefreshError(f"Open-Meteo fetch failed: {err}") from err
-            _LOGGER.warning("Open-Meteo fetch failed (%s); reusing the last successful fetch", err)
-            weather, reused = self._weather, True
+        except Exception as err:  # noqa: BLE001 - no network and no answer are the same to a forecast
+            weather, failure, cause = None, f"Open-Meteo fetch failed: {err}", err
+        # A failed fetch reuses the last good series for up to a day (refresh.REUSE_MAX_AGE); past that,
+        # or with nothing in hand, the refresh fails rather than serve figures nobody can tell are old.
         if weather is None:
-            if self._weather is None:
-                raise RefreshError("Open-Meteo returned no weather data")
-            _LOGGER.warning("Open-Meteo returned no weather data; reusing the last successful fetch")
+            if self._weather is None or not self._may_reuse_weather():
+                raise RefreshError(failure) from cause
+            _LOGGER.warning("%s; reusing the last successful fetch", failure)
             weather, reused = self._weather, True
-        self._weather = weather
         timings["weather_s"] = loop.time() - t0
 
         now = self._clock().astimezone(tz)
@@ -207,7 +221,7 @@ class Engine:
                         diffuse=weather.diffuse,
                         temp=weather.temp,
                         wind=weather.wind,
-                        snow=weather.snow,
+                        snowy=snowy_hours(weather, layout),
                         now_ms=now.timestamp() * 1000.0,
                     ),
                 )
@@ -229,9 +243,11 @@ class Engine:
             )
         )
         analog_library = await asyncio.to_thread(build_library, production, weather, lat, lon, layout, cap)
-        points = await asyncio.to_thread(enrich_points, points, analog_library, weather, lat, lon, now)
+        # The learned refinement may not go above what the inverter and panels can deliver (#93).
+        final_cap = hardware_power_limit_w(layout, cap)
+        points = await asyncio.to_thread(enrich_points, points, analog_library, weather, lat, lon, now, final_cap)
         elapsed = await asyncio.to_thread(
-            enrich_archive_points, [p for p in points if p.t < now], analog_library, weather, lat, lon
+            enrich_archive_points, [p for p in points if p.t < now], analog_library, weather, lat, lon, final_cap
         )
         served = elapsed + [p for p in points if p.t >= now]
         summary = await asyncio.to_thread(partial(summarize, served, now=now, tz=tz, step_minutes=STEP_MINUTES))
@@ -274,6 +290,69 @@ class Engine:
             timings=timings,
         )
 
+    async def _weather_for(self, lat: float, lon: float) -> Optional[WeatherSeries]:
+        """The weather for this refresh, asking Open-Meteo only for what is not already here (coordinator._weather).
+
+        Nothing is asked while the series in hand is younger than WEATHER_MAX_AGE; after that only the
+        days since the last fetch (plus an overlap) are downloaded and merged into what is held. A merge
+        that leaves a hole falls back to the whole window. None when the service gave no usable answer.
+        """
+        place = f"{lat:.4f},{lon:.4f},{','.join((*pick_models_for_location(lat, lon), *LIGHT_MODELS))}"
+        self._load_weather(place)
+        if self._weather_place != place:
+            # The home moved, or its models did: what is held belongs elsewhere, history included.
+            self._weather = self._weather_fetched_at = None
+            self._weather_place = place
+        now = self._clock()
+        held = self._weather
+        if held is not None and self._weather_fetched_at is not None:
+            if timedelta(0) <= now - self._weather_fetched_at < WEATHER_MAX_AGE:
+                return held
+            past_days = past_days_needed(min(self._weather_fetched_at, held.times[-1]), now, LEARN_DAYS)
+        else:
+            past_days = LEARN_DAYS
+
+        fresh = await self._fetch_weather(
+            self._session, lat, lon, past_days=past_days, forecast_days=FORECAST_DAYS + 1
+        )
+        if fresh is None:
+            return None
+        start = now.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=LEARN_DAYS)
+        series = merge_weather(held, fresh, start)
+        if past_days < LEARN_DAYS and not is_continuous(series):
+            series = await self._fetch_weather(
+                self._session, lat, lon, past_days=LEARN_DAYS, forecast_days=FORECAST_DAYS + 1
+            )
+            if series is None:
+                return None
+        self._weather, self._weather_fetched_at = series, now
+        if is_continuous(series):
+            self._weather_store.save(
+                {"place": place, "fetched_at": now.isoformat(), "series": series_to_dict(series)}
+            )
+        return series
+
+    def _may_reuse_weather(self) -> bool:
+        fetched_at = self._weather_fetched_at
+        return fetched_at is not None and self._clock() - fetched_at < REUSE_MAX_AGE
+
+    def _load_weather(self, place: str) -> None:
+        """Take up the weather the previous run left, when it is for this place and these models."""
+        if self._weather_loaded:
+            return
+        self._weather_loaded = True
+        stored = self._weather_store.load()
+        if not isinstance(stored, dict) or stored.get("place") != place:
+            return
+        try:
+            fetched_at = datetime.fromisoformat(str(stored.get("fetched_at")))
+        except ValueError:
+            return
+        series = series_from_dict(stored.get("series") or {})
+        if series is None or fetched_at.tzinfo is None or fetched_at > self._clock():
+            return
+        self._weather, self._weather_place, self._weather_fetched_at = series, place, fetched_at
+
     def _flag_curtailed(self, production, start, end, cap) -> List[ProductionBucket]:
         if not production:
             return production
@@ -296,7 +375,7 @@ class Engine:
             step_minutes=60,
             residual_map=residual_map,
         )
-        return enrich_archive_points(points, analog_library, weather, lat, lon)
+        return enrich_archive_points(points, analog_library, weather, lat, lon, hardware_power_limit_w(layout, cap))
 
     async def _project_battery_soc(self, points, now) -> List[BatterySocPoint]:
         battery = battery_from_config(self.settings.entry)

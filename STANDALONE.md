@@ -144,7 +144,7 @@ the shape FreePowerMaximiser's `siteid1` and `siteid2` already expect.
 | Config flow, options | `config.toml`, translated into the same entry dict (`settings.py`) |
 | Recorder statistics (production, state of charge, Energy dashboard consumption) | a history source (`sources.py`): FoxESS Open API with a day cache, or CSV |
 | `DataUpdateCoordinator` refresh | `engine.py`, the same steps and the same pure functions |
-| `helpers.storage.Store` (trend reference, day-ahead record) | JSON files under `data/state/` |
+| `helpers.storage.Store` (trend reference, day-ahead record, weather series) | JSON files under `data/state/` |
 | Sensors, Energy provider, websocket, repairs | the web UI, the JSON API and the output files |
 
 The opt-in community benchmark is not part of the standalone runner: it identifies an

@@ -38,6 +38,7 @@ def make_weather(now_utc: datetime, *, past_days: int = 60, forecast_days: int =
         wind=[8.0] * n,
         snow=[0.0] * n,
         cloud_spread=[4.0] * n,
+        snowfall=[0.0] * n,
     )
 
 
