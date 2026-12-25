@@ -2,7 +2,7 @@
 
 serve  refresh on a timer and serve the web UI and API (the default)
 once   run one refresh, write the output files, print the daily totals
-check  read the configuration and, for FoxESS, make one call to prove the key and the inverter
+check  read the configuration and prove the history source: one FoxESS call, or one MariaDB query
 """
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ from custom_components.helios_forecast.config import layout_from_config
 
 from .engine import Engine
 from .foxess import REPORT_VARIABLES, FoxessClient, FoxessError, hourly_energy
+from .mariadb import MariaDbSource, describe
 from .settings import FoxessSettings, Settings, SettingsError, load_settings
 from .sources import CsvSource, FoxessSource, Source
 from .web import make_app, write_outputs
@@ -42,6 +43,8 @@ def build_source(settings: Settings, session: ClientSession) -> Source:
         return FoxessSource(
             client, settings.foxess, settings.tz, settings.data_dir / "foxess", battery=settings.battery_enabled
         )
+    if settings.mariadb is not None:
+        return MariaDbSource(settings.mariadb, battery=settings.battery_enabled)
     if settings.csv is not None:
         return CsvSource(settings.csv)
     return Source()
@@ -132,6 +135,15 @@ async def check(settings: Settings) -> int:
     for i, o in enumerate(layout.orientations, start=1):
         print(f"  array {i}: tilt {o.tilt_deg:g}, azimuth {o.azimuth_deg:g}, share {layout.shares[i - 1]:.0%}")
     print(f"History source: {settings.source}; data in {settings.data_dir}")
+    if settings.mariadb is not None:
+        try:
+            lines = await asyncio.to_thread(
+                describe, settings.mariadb, settings.tz, datetime.now(settings.tz), battery=settings.battery_enabled
+            )
+        except Exception as err:  # noqa: BLE001 - a wrong password or host is what check is for
+            print(f"MariaDB: {err}")
+            return 1
+        print("\n".join(lines))
     fox = settings.foxess
     if fox is not None:
         async with ClientSession(timeout=ClientTimeout(total=60)) as session:

@@ -7,6 +7,8 @@ dict and every resolution rule (kWp shares, caps, defaults) stays the integratio
 
 from __future__ import annotations
 
+import os
+import re
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -33,7 +35,12 @@ from custom_components.helios_forecast.config import (
     CONF_TREND_ANCHOR_HOUR,
 )
 
-SOURCES = ("foxess", "csv", "none")
+SOURCES = ("foxess", "mariadb", "csv", "none")
+# Sources that supply a live state of charge and a consumption history, which the battery projection needs.
+BATTERY_SOURCES = ("foxess", "mariadb")
+# The environment variable read for the database password when the file leaves it out.
+MARIADB_PASSWORD_ENV = "HELIOS_MARIADB_PASSWORD"
+_IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 
 class SettingsError(ValueError):
@@ -59,6 +66,30 @@ class FoxessSettings:
 
 
 @dataclass(frozen=True)
+class MariaDbSettings:
+    """A MariaDB or MySQL table of per-minute inverter readings, as a Node-RED Modbus flow writes them."""
+
+    database: str
+    user: str
+    password: str = field(default="", repr=False)
+    host: str = "127.0.0.1"
+    port: int = 3306
+    # One row per minute: `ts` (Unix seconds, the minute's start) and the mean power of that minute in W.
+    table: str = "fox_minute"
+    # One row holding the latest readings as JSON, for the live state of charge. Empty: use the minute table.
+    live_table: str = "fox_live"
+    # The panels' power in W (DC, before the battery), the house load in W, the state of charge in %.
+    production_column: str = "pv"
+    consumption_column: str = "load_p"
+    soc_column: str = "soc"
+    # A table with one row per meter channel per minute: the column naming the channel, and which one.
+    channel_column: str = ""
+    channel: int = 0
+    # A meter that reads production as negative (a clamp on an AC-coupled array's feed, say).
+    production_invert: bool = False
+
+
+@dataclass(frozen=True)
 class CsvSettings:
     # Hourly production: "start,kwh" rows, start an ISO timestamp with a UTC offset.
     production_path: str
@@ -80,6 +111,7 @@ class Settings:
     port: int = 8099
     refresh_minutes: int = 30
     foxess: Optional[FoxessSettings] = None
+    mariadb: Optional[MariaDbSettings] = None
     csv: Optional[CsvSettings] = None
     battery_enabled: bool = False
     raw: Dict[str, Any] = field(default_factory=dict)
@@ -119,6 +151,41 @@ def _lines(raw: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return lines
 
 
+def _mariadb(section: Dict[str, Any]) -> MariaDbSettings:
+    database = str(section.get("database") or "").strip()
+    user = str(section.get("user") or "").strip()
+    if not database or not user:
+        raise SettingsError("[mariadb] database and user are required")
+    password = str(section.get("password") or "") or os.environ.get(MARIADB_PASSWORD_ENV, "")
+    port = _float(section, "port", "mariadb")
+    names = {}
+    for key, default in (
+        ("table", "fox_minute"),
+        ("live_table", "fox_live"),
+        ("production_column", "pv"),
+        ("consumption_column", "load_p"),
+        ("soc_column", "soc"),
+        ("channel_column", ""),
+    ):
+        value = str(section.get(key, default) or "").strip()
+        # Table and column names go into the query text: only plain identifiers are accepted.
+        if value and not _IDENTIFIER.match(value):
+            raise SettingsError(f"[mariadb] {key} must be a plain table or column name, got {value!r}")
+        if not value and key not in ("live_table", "channel_column"):
+            raise SettingsError(f"[mariadb] {key} cannot be empty")
+        names[key] = value
+    return MariaDbSettings(
+        database=database,
+        user=user,
+        password=password,
+        host=str(section.get("host") or "127.0.0.1"),
+        port=int(port) if port is not None else 3306,
+        channel=int(_float(section, "channel", "mariadb") or 0),
+        production_invert=bool(section.get("production_invert", False)),
+        **names,
+    )
+
+
 def parse_settings(raw: Dict[str, Any], base_dir: Path) -> Settings:
     """Validate the parsed TOML and resolve it into Settings."""
     site = raw.get("site") or {}
@@ -146,7 +213,7 @@ def parse_settings(raw: Dict[str, Any], base_dir: Path) -> Settings:
         if value is not None:
             entry[conf] = value
 
-    foxess = csv = None
+    foxess = csv = mariadb = None
     if source == "foxess":
         section = raw.get("foxess") or {}
         api_key = str(section.get("api_key") or "").strip()
@@ -164,6 +231,9 @@ def parse_settings(raw: Dict[str, Any], base_dir: Path) -> Settings:
         )
         # The model's check-up and learning key on a named production source; any non-empty name does.
         entry[CONF_PRODUCTION_ENTITY] = f"foxess:{foxess.production_variable}"
+    elif source == "mariadb":
+        mariadb = _mariadb(raw.get("mariadb") or {})
+        entry[CONF_PRODUCTION_ENTITY] = f"mariadb:{mariadb.table}.{mariadb.production_column}"
     elif source == "csv":
         section = raw.get("csv") or {}
         path = str(section.get("production") or "")
@@ -180,10 +250,11 @@ def parse_settings(raw: Dict[str, Any], base_dir: Path) -> Settings:
     capacity = _float(battery, "capacity_kwh", "battery")
     battery_enabled = capacity is not None and capacity > 0
     if battery_enabled:
-        if source != "foxess":
+        if source not in BATTERY_SOURCES:
             raise SettingsError(
-                "[battery] needs a live state of charge and a consumption history, which only the foxess "
-                "source provides; remove capacity_kwh to run without the battery projection"
+                "[battery] needs a live state of charge and a consumption history, which only the "
+                f"{' and '.join(BATTERY_SOURCES)} sources provide; remove capacity_kwh to run without the "
+                "battery projection"
             )
         entry[CONF_BATTERY_CAPACITY_KWH] = capacity
         entry[CONF_BATTERY_SOC_ENTITY] = f"{source}:SoC"
@@ -219,6 +290,7 @@ def parse_settings(raw: Dict[str, Any], base_dir: Path) -> Settings:
         port=int(port) if port is not None else 8099,
         refresh_minutes=int(refresh) if refresh is not None else 30,
         foxess=foxess,
+        mariadb=mariadb,
         csv=csv,
         battery_enabled=battery_enabled,
         raw=raw,

@@ -30,10 +30,30 @@ kwp = 6.6
 
 [source]
 # Where the measured production comes from, so the forecast can learn from your panels:
+#   "mariadb" a MariaDB/MySQL table of per-minute readings, e.g. from a Node-RED Modbus flow (set [mariadb] below)
 #   "foxess"  FoxESS Cloud Open API (set [foxess] below)
 #   "csv"     hourly files (set [csv] below)
 #   "none"    no learning, the physical model alone
 type = "foxess"
+
+# [mariadb]
+# host = "127.0.0.1"
+# port = 3306
+# database = "modbus"
+# user = "modbus"
+# password = ""                     # or leave out and set HELIOS_MARIADB_PASSWORD in the environment
+# One row per minute: ts (Unix seconds, the minute's start) and each value as the minute's mean.
+# table = "fox_minute"
+# production_column = "pv"          # the panels' power in W (DC, before the battery)
+# consumption_column = "load_p"     # the house load in W, for the battery projection
+# soc_column = "soc"                # the battery's state of charge in %
+# One row of the latest readings as JSON, for the live state of charge ("" to use the minute table).
+# live_table = "fox_live"
+# A meter table with one row per channel per minute (a Shelly Pro 3EM, say): the channel to read,
+# and whether it reads production as negative (the check command tells you).
+# channel_column = "ch"
+# channel = 2
+# production_invert = false
 
 [foxess]
 # Generate a key at foxesscloud.com: User Profile > API Management.
@@ -56,7 +76,7 @@ consumption_variable = "loads"
 # production = "production.csv"     # rows: 2026-10-08T10:00:00+11:00,1.234  (hour start, kWh)
 # consumption = "consumption.csv"   # optional, same format
 
-# Optional battery state-of-charge projection (foxess source only). Leave capacity_kwh out to turn it off.
+# Optional battery state-of-charge projection (foxess or mariadb source). Leave capacity_kwh out to turn it off.
 [battery]
 # capacity_kwh = 10.4
 # max_charge_kw = 5.0

@@ -1,7 +1,7 @@
 # Helios Forecast without Home Assistant
 
 `helios_standalone/` runs the integration's own forecast model on its own: it learns from your
-inverter's production history read straight from the inverter's cloud API, refreshes every 30
+inverter's production history, read from a local database or the inverter's cloud API, refreshes every 30
 minutes, and serves a web UI and a JSON API. It imports the model from
 `custom_components/helios_forecast`, so any fix to the integration applies here too, and the
 numbers match what the integration would publish for the same site and history.
@@ -9,13 +9,15 @@ numbers match what the integration would publish for the same site and history.
 ## What you need
 
 - Python 3.13 (the version CI tests), with `aiohttp` (`pip install -r helios_standalone/requirements.txt`)
-- For learning: a FoxESS Cloud API key (foxesscloud.com, User Profile > API Management), or
-  hourly production in CSV files. Without either, you get the physical model alone.
+- For learning, one of: a MariaDB or MySQL table of per-minute readings (such as a Node-RED flow
+  polling the inverter over Modbus writes), a FoxESS Cloud API key (foxesscloud.com, User Profile >
+  API Management), or hourly production in CSV files. Without any, you get the physical model alone.
+  The MariaDB source also needs `PyMySQL`, which the requirements file installs.
 
 ## Run it
 
 ```sh
-git clone https://github.com/ReikanYsora/Helios-Forecast && cd Helios-Forecast
+git clone -b standalone https://github.com/evilbunny2008/Helios-Forecast && cd Helios-Forecast
 python3 -m venv .venv && .venv/bin/pip install -r helios_standalone/requirements.txt
 cp config.example.toml config.toml        # then edit: location, panels, API key
 .venv/bin/python -m helios_standalone check -c config.toml   # proves the key and finds the inverter
@@ -26,7 +28,7 @@ cp config.example.toml config.toml        # then edit: location, panels, API key
 |---|---|
 | `serve` (the default) | refreshes on a timer and serves the web UI and API |
 | `once` | runs one refresh, writes the output files and prints the daily totals |
-| `check` | prints the resolved panel layout and, for FoxESS, makes one call to prove the key |
+| `check` | prints the resolved panel layout and proves the source: one FoxESS call, or one MariaDB query |
 
 On the first start with FoxESS, about 120 calls fetch the 60-day learning window (hourly
 production, plus the state of charge when a battery is configured), two seconds apart, which takes
@@ -51,6 +53,50 @@ User=helios
 [Install]
 WantedBy=multi-user.target
 ```
+
+### From a local MariaDB
+
+When something on your network already reads the inverter (a Node-RED flow over Modbus TCP, for
+instance) and stores it once a minute, point the runner at that table and no cloud API is needed:
+
+```toml
+[source]
+type = "mariadb"
+
+[mariadb]
+host = "127.0.0.1"
+database = "modbus"
+user = "modbus"
+password = "..."        # or HELIOS_MARIADB_PASSWORD in the environment
+```
+
+The table needs a `ts` column (Unix seconds, the minute's start) and, per minute, the mean of each
+reading: the panels' power in W (`pv`), and for the battery projection the house load in W
+(`load_p`) and the state of charge in % (`soc`). The column names are settings, so another layout
+works too. Each refresh reads the whole learning window again, which is one short query. An hour
+counts once at least 50 of its minutes are in the table, so a flow restarted for a few minutes costs
+nothing, and an hour mostly missing is left out rather than learned as a dark sky. The live state of
+charge comes from the `fox_live` row (JSON) when there is one, else from the newest minute.
+
+A meter that keeps one row per channel per minute works the same way. For a Shelly Pro 3EM with
+a clamp on an AC-coupled array, as its own instance (see "AC-coupled arrays" below):
+
+```toml
+[mariadb]
+database = "shelly"
+user = "shelly"
+table = "em_minute"
+production_column = "p_avg"
+channel_column = "ch"
+channel = 2
+production_invert = true   # the clamp reads production as negative; check says so
+```
+
+Without a `[battery]` section only the production column is read, so the meter's table needs no
+load or state of charge columns.
+
+The learning grows with the table: until a few weeks are recorded, the forecast leans on the
+physics more than it will later.
 
 ## The web UI
 
@@ -142,7 +188,7 @@ the shape FreePowerMaximiser's `siteid1` and `siteid2` already expect.
 | Integration | Standalone |
 |---|---|
 | Config flow, options | `config.toml`, translated into the same entry dict (`settings.py`) |
-| Recorder statistics (production, state of charge, Energy dashboard consumption) | a history source (`sources.py`): FoxESS Open API with a day cache, or CSV |
+| Recorder statistics (production, state of charge, Energy dashboard consumption) | a history source: MariaDB (`mariadb.py`), FoxESS Open API with a day cache, or CSV (`sources.py`) |
 | `DataUpdateCoordinator` refresh | `engine.py`, the same steps and the same pure functions |
 | `helpers.storage.Store` (trend reference, day-ahead record, weather series) | JSON files under `data/state/` |
 | Sensors, Energy provider, websocket, repairs | the web UI, the JSON API and the output files |

@@ -1,1 +1,3 @@
 aiohttp>=3.9
+# Only for the mariadb history source.
+PyMySQL>=1.0

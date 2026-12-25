@@ -312,9 +312,7 @@ class Engine:
         else:
             past_days = LEARN_DAYS
 
-        fresh = await self._fetch_weather(
-            self._session, lat, lon, past_days=past_days, forecast_days=FORECAST_DAYS + 1
-        )
+        fresh = await self._fetch_weather(self._session, lat, lon, past_days=past_days, forecast_days=FORECAST_DAYS + 1)
         if fresh is None:
             return None
         start = now.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=LEARN_DAYS)
@@ -327,9 +325,7 @@ class Engine:
                 return None
         self._weather, self._weather_fetched_at = series, now
         if is_continuous(series):
-            self._weather_store.save(
-                {"place": place, "fetched_at": now.isoformat(), "series": series_to_dict(series)}
-            )
+            self._weather_store.save({"place": place, "fetched_at": now.isoformat(), "series": series_to_dict(series)})
         return series
 
     def _may_reuse_weather(self) -> bool:
