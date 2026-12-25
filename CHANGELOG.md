@@ -5,6 +5,107 @@ date-based versioning scheme (`YEAR.MONTH.PATCH`).
 
 ---
 
+## 2026.12.0
+
+Three months of your reports went unanswered; this release goes through them, makes the forecast better, and starts
+with the one that could not wait: the load this integration puts on Open-Meteo. Its maintainer wrote to say so (#106),
+and he was right. Open-Meteo is free, and every forecast here is made of it. **Please update**: that
+fix only works where it is installed.
+
+### Fixed: far fewer requests to Open-Meteo
+
+Every installation asked at HH:07 and HH:37, and each request carried the last sixty days again. Each one now
+has a moment of its own, spread over the whole hour; the past is downloaded once, kept and completed; and
+nothing is asked while the weather in hand is less than fifty minutes old. A refused request waits longer, and a
+random while, before it tries again. The phase per entry and the jittered retries come from @togo42 (#92).
+The "returned no weather data" lines (#67, #77, #78, #89) came largely from that crowd and should become rare.
+
+### Improved: the forecast itself
+
+Everything here was measured by replaying the whole forecast on installations of the public benchmark, with the weather
+as it was announced the day before, from 20 October to 21 December. Thank you to everyone who shares their data: this is
+what it is for. On 57 installations kept aside from the tuning, the error is **9 % smaller hour by hour and 6 % smaller
+over the day**, and 91 % of them come out ahead. It is not magic: a good part of what is left is the weather itself
+being wrong, and fog is hard for every weather model (#95).
+
+- **A new installation starts much closer.** Close to the horizon, roofs, trees and haze take more than half of what the
+  physics promises, by nearly the same amount everywhere, and each home had to learn it alone. The model now knows it. On
+  256 installations, before any learning, it goes from 24 % too high to 2 %.
+- **Four weather services instead of two** for the light (ECMWF, DWD, Environment Canada, Met Office), averaged. It weighs
+  no more on Open-Meteo than the two requests it replaces.
+- **Past hours are matched on the light, not on the cloud cover**, and more closely on where the sun stands, so the shadow
+  of a chimney stays where it falls (#84, #76).
+- **The low / high band is there from the first days**, for nearly every daylight hour (#99). It used to vanish whenever
+  the sky was a little unusual.
+- **The sun is where it really is.** It was up to one degree too low in spring and autumn.
+- The learning compared each hour's production with the weather at the start of that hour. It now follows it all along.
+
+Your history is read again with the new method at the first start: there is nothing to do, and nothing to relearn.
+
+### New: the forecast applies your limits (#58)
+
+In a step of its own, **Configure** > **Limits and battery details**. Nothing changes if you leave it empty.
+
+- **A grid export limit, zero included, and an inverter AC limit** (#73, #83). The forecast follows the battery as it fills,
+  then falls to what your home uses, as your inverter does. Those hours are recognised on your grid meters and no longer
+  learned as a dark sky.
+- **What is being held back**, now and over the day, in two sensors (#80): the sun you could still use.
+- **Forced charge and discharge hours**, from a schedule helper, for free or cheap tariffs (#65).
+- **Battery capacity, reserve and highest level read from an entity** (#70). The highest level is new.
+- **Two lines wired in series** are forecast at what the weaker one delivers (#48).
+
+### New: more of the forecast, in more places
+
+- **Your own weather source**, in **Configure** > **Weather source**: an Open-Meteo plan with its key, or a server of
+  yours that speaks the same way. Nothing changes if you leave it empty.
+- **A horizon profile per line** (#101, by @incase, and #85), from 24 values to one per degree.
+- **The Energy dashboard keeps the forecast of the days gone by** (#74), as it stood when each hour began. For the days
+  before this update, it shows what today's model would have said.
+- **The day sensors carry their hours** (#69) and **a low and a high** (#98): eight days in ten fall between the two.
+- **An address for evcc** (#43): `/api/helios_forecast/evcc`, in the format its documentation gives. I have not been able to
+  try it on a real evcc: tell me how it goes.
+
+### New: what the learning is worth, at your place (#109)
+
+The diagnostics file now compares the physics alone and the learned forecast, both written down the day before, with what
+your meter counted: the average error of each, and how many days each came closer. Proposed and specified by
+@Al3xand3r1987. It starts counting with this version, and only says what it measured, even when the learning loses.
+
+The same file no longer carries your exact coordinates: they are rounded to about ten kilometres.
+
+### Fixed: snow on the ground is not snow on the panels (#103)
+
+One centimetre of snow around the house was enough to hold the forecast down for weeks, on roofs that had shed
+theirs in two days. Each line of panels now carries its own cover: a snowfall covers it, the snow slides off in mild or
+sunny hours, faster the steeper the panels, and melts where it does not slide. Hours under snow no longer count in the
+learning. Checked on ninety installations of the benchmark: the forecast is far too low on a third fewer snowy days. It is
+not perfect: when snow really stays on, it will now be too high a little more often. Thank you to those who posted their
+figures day by day, that is where this started.
+
+### Fixed: starting up
+
+- A slow database no longer cancels the setup (#102). The first forecast comes from physics and weather, and the learning
+  joins as soon as Home Assistant has started. It is very likely what kept some of you on "Initializing" (#87).
+- A slow or silent Open-Meteo, or a network not up yet, no longer leaves the entry in "retrying setup" (#88): the weather
+  is kept on disk and used for up to a day. Past that, the sensors turn unavailable rather than out of date.
+
+### Fixed: the battery projection
+
+- The grid is counted again. Home Assistant changed how the Energy dashboard stores it, and the projection had been
+  leaving it out (#75, fixed in #86 by @Al3xand3r1987). It is likely why some sunny days were predicted far from full (#72).
+- The time of the highest charge no longer jumps between two days that both end up full (#100).
+
+### Fixed: the rest
+
+- The inverter limits hold after the learned refinement, which could go above them (#93, by @togo42).
+- Clock-change days have their real 23 or 25 hours (#91, by @togo42).
+- A production meter that goes silent and then catches up no longer teaches a dark sky (#71), nor raises "production at
+  night" (#79).
+- The public benchmark page answers again, and no longer loses emissions (#97).
+- Wh and MWh sensors are documented as supported, which they are (#104, documented in #107 by @StephanSch).
+
+---
+
 ## 2026.9.6
 
 The one line 2026.9.5 was missing. Everything that release fixed is in it and unchanged;

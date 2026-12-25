@@ -23,12 +23,14 @@
           "battery_max_discharge_kw": "Aku maksimaalne tühjenemisvõimsus (kW, valikuline)",
           "battery_min_soc": "Aku reserv, minimaalne laetus (%, vaikimisi 10)",
           "battery_efficiency": "Aku edasi-tagasi kasutegur (%, vaikimisi 90)",
-          "curtailment_entity": "Piiramise signaal (binaarandur, input boolean või lüliti, valikuline)"
+          "curtailment_entity": "Piiramise signaal (binaarandur, input boolean või lüliti, valikuline)",
+          "horizon_profile": "Horisondiprofiil (valikuline, 24 komadega eraldatud takistuse tõusunurka)"
         },
         "data_description": {
           "production_entity": "Kumulatiivne energiaandur (kWh), nt inverteri või energiaarvesti kogutoodang. Võimsusandur (W) ei tööta: sellel puudub pikaajaline summastatistika, nii et õppimine ja usaldusväärsuse indeks jääksid välja.",
           "battery_soc_entity": "Täitke mahtuvus ja see andur, et lülitada sisse laetuse prognoos. Kodu tarbimine võetakse energia töölaualt, siin pole andurit vaja.",
-          "curtailment_entity": "Sees, kuni inverterit piiratakse põhjusel, mida taevas ei seleta: täis aku, nullsisestus, võrgupiirang. Märgitud tunde ei õpita madala tootmisena. Ilma selleta tuvastatakse täis aku siiski laetuse anduri ja inverteri piiri järgi."
+          "curtailment_entity": "Sees, kuni inverterit piiratakse põhjusel, mida taevas ei seleta: täis aku, nullsisestus, võrgupiirang. Märgitud tunde ei õpita madala tootmisena. Ilma selleta tuvastatakse täis aku siiski laetuse anduri ja inverteri piiri järgi.",
+          "horizon_profile": "Füüsiline 360° horisondi varjutuse profiil 24 takistuse tõusunurgana kraadides (0 kuni 90), mõõdetud päripäeva 15° asimuudisammuga alates põhjasuunast (0°): 1. väärtus on 0° (Põhi), 7. on 90° (Ida), 13. on 180° (Lõuna), 19. on 270° (Lääs). Sisestage komadega eraldatud väärtustena (nt 0, 0, 0, 10, 15, 20, 15, 10, 0...). Väärtusi võib olla rohkem, võrdsete vahedega: 360 tähendab ühte kraadi kohta."
         }
       },
       "line": {
@@ -42,7 +44,13 @@
           "tracker": "Päikese jälgija",
           "latitude": "Laiuskraad sellele reale (valikuline)",
           "longitude": "Pikkuskraad sellele reale (valikuline)",
-          "add_another": "Lisa veel üks paneeliliin"
+          "add_another": "Lisa veel üks paneeliliin",
+          "horizon_profile": "Horisondiprofiil (valikuline, 24 komadega eraldatud takistuse tõusunurka)",
+          "in_series_with_previous": "Ühendatud järjestikku eelmise reaga"
+        },
+        "data_description": {
+          "horizon_profile": "Füüsiline 360° horisondi varjutuse profiil 24 takistuse tõusunurgana kraadides (0 kuni 90), mõõdetud päripäeva 15° asimuudisammuga alates põhjasuunast (0°): 1. väärtus on 0° (Põhi), 7. on 90° (Ida), 13. on 180° (Lõuna), 19. on 270° (Lääs). Sisestage komadega eraldatud väärtustena (nt 0, 0, 0, 10, 15, 20, 15, 10, 0...). Väärtusi võib olla rohkem, võrdsete vahedega: 360 tähendab ühte kraadi kohta.",
+          "in_series_with_previous": "Kaks rida moodustavad ühe ahela inverteri ühel sisendil: vähem valgustatud pidurdab siis teist."
         }
       }
     }
@@ -55,6 +63,8 @@
         "menu_options": {
           "settings": "Muuda seadeid (asukoht, inverter, tootmisandur, aku, piirangu signaal)",
           "lines": "Muuda paneeliliine",
+          "limits": "Piirangud ja aku andmed",
+          "weather": "Ilma allikas",
           "benchmark": "Osale kogukonna võrdlustestis"
         }
       },
@@ -93,7 +103,39 @@
           "latitude": "Laiuskraad sellele reale (valikuline)",
           "longitude": "Pikkuskraad sellele reale (valikuline)",
           "remove_this_line": "Eemalda see paneeliliin",
-          "add_another": "Lisa veel üks paneeliliin"
+          "add_another": "Lisa veel üks paneeliliin",
+          "horizon_profile": "Horisondiprofiil (valikuline, 24 komadega eraldatud takistuse tõusunurka)",
+          "in_series_with_previous": "Ühendatud järjestikku eelmise reaga"
+        },
+        "data_description": {
+          "horizon_profile": "Füüsiline 360° horisondi varjutuse profiil 24 takistuse tõusunurgana kraadides (0 kuni 90), mõõdetud päripäeva 15° asimuudisammuga alates põhjasuunast (0°): 1. väärtus on 0° (Põhi), 7. on 90° (Ida), 13. on 180° (Lõuna), 19. on 270° (Lääs). Sisestage komadega eraldatud väärtustena (nt 0, 0, 0, 10, 15, 20, 15, 10, 0...). Väärtusi võib olla rohkem, võrdsete vahedega: 360 tähendab ühte kraadi kohta.",
+          "in_series_with_previous": "Kaks rida moodustavad ühe ahela inverteri ühel sisendil: vähem valgustatud pidurdab siis teist."
+        }
+      },
+      "limits": {
+        "title": "Helios Forecast: piirangud ja aku andmed",
+        "description": "Paigaldistele, mille tootmist piiratakse või mille aku seaded muutuvad. Kui see sind ei puuduta, jäta kõik tühjaks.",
+        "data": {
+          "export_limit_kw": "Võrku müügi piirang (kW, 0 = müük keelatud)",
+          "ac_limit_kw": "Inverteri AC-väljundi piirang (kW, valikuline)",
+          "battery_max_soc": "Aku suurim laetuse tase (%, valikuline)",
+          "battery_capacity_entity": "Aku mahtuvus olemist (valikuline)",
+          "battery_min_soc_entity": "Aku reserv olemist (valikuline)",
+          "battery_max_soc_entity": "Suurim laetuse tase olemist (valikuline)",
+          "battery_charge_schedule": "Sundlaadimise tunnid (ajakava, valikuline)",
+          "battery_discharge_schedule": "Sundtühjendamise tunnid (ajakava, valikuline)"
+        },
+        "data_description": {
+          "export_limit_kw": "Prognoos piiratakse siis sellega, mida maja, aku ja võrk suudavad vastu võtta, ning kadu näidatakse eraldi. See kasutab sinu energia töölaua võrgumõõdikuid. Jäta tühjaks, kui müüki miski ei piira. Kui sul on aku, sisesta seadetes ka selle mahtuvus ja laetuse tase: piirang ootab neid.",
+          "battery_charge_schedule": "Loo Home Assistantis ajakava abiline oma odavate või tasuta tundidega ja vali see siin."
+        }
+      },
+      "weather": {
+        "title": "Helios Forecast: ilma allikas",
+        "description": "Neile, kellel on oma Open-Meteo pakett või oma Open-Meteo server. Jäta mõlemad väljad tühjaks, et nagu peaaegu kõik kasutada tasuta avalikku teenust. Aadress näeb välja selline: {example}; Open-Meteo paketi korral piisab võtmest.",
+        "data": {
+          "weather_url": "Serveri aadress (valikuline)",
+          "weather_api_key": "API võti (valikuline)"
         }
       },
       "benchmark": {
@@ -106,6 +148,10 @@
           "benchmark_enabled": "Saadab kord tunnis selle, mida see paigaldis ennustab, et seda saaks võrrelda tegelikult toodetuga. Tulemused avaldatakse avalikult aadressil {url}. Liiguvad ainult paneelide geomeetria, ennustatud kõver, mõõdetud toodang ja usaldusväärsuse indeks: ei ühtegi olemi nime, ei tarbimist, ei muud andurit, ja koordinaadid ümardatud umbes kilomeetrini. Nõuab versiooni 2026.9.5 või uuemat, see on mõõdetav versioon. Väljas, kuni te selle sisse lülitate."
         }
       }
+    },
+    "error": {
+      "invalid_url": "See ei ole veebiaadress.",
+      "weather_no_answer": "Kasutatavat ilma ei saadud. Kontrolli aadressi ja võtit."
     }
   },
   "selector": {

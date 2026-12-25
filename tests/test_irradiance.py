@@ -26,7 +26,7 @@ from custom_components.helios_forecast.solar.irradiance import (  # noqa: E402
     _incidence_modifier,
     cell_temperature_c,
     compute_pv_power,
-    snow_cover_factor,
+    low_sun_factor,
 )
 
 _FIXTURES = json.loads((_REPO_ROOT / "tests" / "fixtures" / "pv_power.json").read_text())
@@ -87,19 +87,17 @@ def test_bounds() -> None:
         assert 0.0 <= got <= 100.0
 
 
-def test_snow_cover_factor() -> None:
-    assert snow_cover_factor(None, 1.0) == 1.0  # no snow series
-    assert snow_cover_factor(0.005, -5.0) == 1.0  # below 1 cm: a dusting, no cover
-    assert snow_cover_factor(0.20, -5.0) == 0.1  # deep snow, freezing: fully covered (min factor)
-    assert snow_cover_factor(0.20, None) == 0.1  # unknown air treated as cold
-    assert snow_cover_factor(0.20, 4.0) == 1.0  # warm enough to have shed
-    assert abs(snow_cover_factor(0.20, 2.0) - (0.1 + 0.9 * 0.5)) < 1e-12  # mid-melt ramp
+def test_a_low_sun_gives_what_it_was_measured_to_give() -> None:
+    """The metered share of the model by sun altitude, medians over 74 installations of the benchmark."""
+    measured = {1.5: 0.31, 4.5: 0.47, 7.5: 0.58, 10.5: 0.66, 13.5: 0.70, 17.5: 0.76, 22.5: 0.83, 27.5: 0.90, 35.0: 0.95}
+    for altitude, share in measured.items():
+        assert abs(low_sun_factor(altitude) - share) < 0.05, altitude
+    assert low_sun_factor(60.0) > 0.99  # and nothing is taken from a high sun
 
 
 if __name__ == "__main__":
     test_parity_against_typescript()
     test_bounds()
-    test_snow_cover_factor()
     max_err = max(
         abs(
             compute_pv_power(

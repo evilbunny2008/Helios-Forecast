@@ -23,12 +23,14 @@
           "battery_max_discharge_kw": "Maks. snaga pražnjenja baterije (kW, neobavezno)",
           "battery_min_soc": "Rezerva baterije, minimalno stanje napunjenosti (%, zadano 10)",
           "battery_efficiency": "Učinkovitost punog ciklusa baterije (%, zadano 90)",
-          "curtailment_entity": "Signal ograničenja (binarni senzor, input boolean ili prekidač, neobavezno)"
+          "curtailment_entity": "Signal ograničenja (binarni senzor, input boolean ili prekidač, neobavezno)",
+          "horizon_profile": "Profil horizonta (opcionalno, 24 kuta elevacije překaza odvojenih zarezima)"
         },
         "data_description": {
           "production_entity": "Kumulativni senzor energije (kWh), npr. ukupna proizvodnja pretvarača ili brojila. Senzor snage (W) neće raditi: nema dugoročnu statistiku zbroja, pa bi učenje i indeks pouzdanosti ostali isključeni.",
           "battery_soc_entity": "Ispunite kapacitet i ovaj senzor da biste uključili projekciju stanja napunjenosti. Potrošnja kuće uzima se s vaše Energetske nadzorne ploče, senzor ovdje nije potreban.",
-          "curtailment_entity": "Uključen dok je pretvarač ograničen iz razloga koji nebo ne objašnjava: puna baterija, nulti izvoz, ograničenje mreže. Označeni sati ne uče se kao niska proizvodnja. Bez njega se puna baterija i dalje prepoznaje iz senzora stanja napunjenosti i granice pretvarača."
+          "curtailment_entity": "Uključen dok je pretvarač ograničen iz razloga koji nebo ne objašnjava: puna baterija, nulti izvoz, ograničenje mreže. Označeni sati ne uče se kao niska proizvodnja. Bez njega se puna baterija i dalje prepoznaje iz senzora stanja napunjenosti i granice pretvarača.",
+          "horizon_profile": "Fizički profil zasjenjenja horizonta od 360° kao 24 kuta elevacije překaza u stupnjevima (0 do 90), uzorkovanih u smjeru kazaljke na satu u intervalima azimuta od 15° počevši od sjevera (0°): 1. vrijednost je na 0° (Sjever), 7. na 90° (Istok), 13. na 180° (Jug), 19. na 270° (Zapad). Unesite kao vrijednosti odvojene zarezima (npr. 0, 0, 0, 10, 15, 20, 15, 10, 0...). Prihvaća se i više vrijednosti u jednakim razmacima: 360 znači jednu po stupnju."
         }
       },
       "line": {
@@ -42,7 +44,13 @@
           "tracker": "Praćenje Sunca",
           "latitude": "Zemljopisna širina za ovu liniju (opcionalno)",
           "longitude": "Zemljopisna dužina za ovu liniju (opcionalno)",
-          "add_another": "Dodaj još jednu liniju panela"
+          "add_another": "Dodaj još jednu liniju panela",
+          "horizon_profile": "Profil horizonta (opcionalno, 24 kuta elevacije překaza odvojenih zarezima)",
+          "in_series_with_previous": "Spojena serijski s prethodnim redom"
+        },
+        "data_description": {
+          "horizon_profile": "Fizički profil zasjenjenja horizonta od 360° kao 24 kuta elevacije překaza u stupnjevima (0 do 90), uzorkovanih u smjeru kazaljke na satu u intervalima azimuta od 15° počevši od sjevera (0°): 1. vrijednost je na 0° (Sjever), 7. na 90° (Istok), 13. na 180° (Jug), 19. na 270° (Zapad). Unesite kao vrijednosti odvojene zarezima (npr. 0, 0, 0, 10, 15, 20, 15, 10, 0...). Prihvaća se i više vrijednosti u jednakim razmacima: 360 znači jednu po stupnju.",
+          "in_series_with_previous": "Dva reda čine jedan niz na jednom ulazu pretvarača: slabije osvijetljeni tada koči drugi."
         }
       }
     }
@@ -55,6 +63,8 @@
         "menu_options": {
           "settings": "Uredi postavke (lokacija, pretvarač, senzor proizvodnje, baterija, signal ograničenja)",
           "lines": "Uredi linije panela",
+          "limits": "Ograničenja i pojedinosti baterije",
+          "weather": "Izvor vremena",
           "benchmark": "Sudjeluj u usporedbi zajednice"
         }
       },
@@ -93,7 +103,39 @@
           "latitude": "Zemljopisna širina za ovu liniju (opcionalno)",
           "longitude": "Zemljopisna dužina za ovu liniju (opcionalno)",
           "remove_this_line": "Ukloni ovu liniju panela",
-          "add_another": "Dodaj još jednu liniju panela"
+          "add_another": "Dodaj još jednu liniju panela",
+          "horizon_profile": "Profil horizonta (opcionalno, 24 kuta elevacije překaza odvojenih zarezima)",
+          "in_series_with_previous": "Spojena serijski s prethodnim redom"
+        },
+        "data_description": {
+          "horizon_profile": "Fizički profil zasjenjenja horizonta od 360° kao 24 kuta elevacije překaza u stupnjevima (0 do 90), uzorkovanih u smjeru kazaljke na satu u intervalima azimuta od 15° počevši od sjevera (0°): 1. vrijednost je na 0° (Sjever), 7. na 90° (Istok), 13. na 180° (Jug), 19. na 270° (Zapad). Unesite kao vrijednosti odvojene zarezima (npr. 0, 0, 0, 10, 15, 20, 15, 10, 0...). Prihvaća se i više vrijednosti u jednakim razmacima: 360 znači jednu po stupnju.",
+          "in_series_with_previous": "Dva reda čine jedan niz na jednom ulazu pretvarača: slabije osvijetljeni tada koči drugi."
+        }
+      },
+      "limits": {
+        "title": "Helios Forecast: ograničenja i pojedinosti baterije",
+        "description": "Za sustave koji su ograničeni ili čije se postavke baterije mijenjaju. Ako se to ne odnosi na vas, ostavite sve prazno.",
+        "data": {
+          "export_limit_kw": "Ograničenje predaje u mrežu (kW, 0 = predaja nije dopuštena)",
+          "ac_limit_kw": "Ograničenje AC izlaza pretvarača (kW, neobavezno)",
+          "battery_max_soc": "Najviša napunjenost baterije (%, neobavezno)",
+          "battery_capacity_entity": "Kapacitet baterije iz entiteta (neobavezno)",
+          "battery_min_soc_entity": "Rezerva baterije iz entiteta (neobavezno)",
+          "battery_max_soc_entity": "Najviša napunjenost iz entiteta (neobavezno)",
+          "battery_charge_schedule": "Sati prisilnog punjenja (raspored, neobavezno)",
+          "battery_discharge_schedule": "Sati prisilnog pražnjenja (raspored, neobavezno)"
+        },
+        "data_description": {
+          "export_limit_kw": "Prognoza se tada ograničava na ono što kuća, baterija i mreža mogu primiti, a gubitak se prikazuje zasebno. Koristi mrežna brojila s vaše nadzorne ploče Energija. Ostavite prazno ako ništa ne ograničava predaju. Ako imate bateriju, u postavkama navedite i njezin kapacitet i napunjenost: ograničenje ih čeka.",
+          "battery_charge_schedule": "U Home Assistantu izradite pomoćnika Raspored s jeftinim ili besplatnim satima i odaberite ga ovdje."
+        }
+      },
+      "weather": {
+        "title": "Helios Forecast: izvor vremena",
+        "description": "Za one s vlastitim planom Open-Meteo ili vlastitim poslužiteljem Open-Meteo. Ostavite oba polja prazna i kao gotovo svi koristite besplatnu javnu uslugu. Adresa izgleda ovako: {example}; s planom Open-Meteo dovoljan je ključ.",
+        "data": {
+          "weather_url": "Adresa poslužitelja (neobavezno)",
+          "weather_api_key": "API ključ (neobavezno)"
         }
       },
       "benchmark": {
@@ -106,6 +148,10 @@
           "benchmark_enabled": "Jednom na sat šalje ono što ova instalacija predviđa, kako bi se moglo usporediti s onim što je stvarno proizvela. Rezultati se objavljuju otvoreno na {url}. Putuju samo geometrija panela, predviđena krivulja, izmjerena proizvodnja i indeks pouzdanosti: nikakvi nazivi entiteta, nikakva potrošnja, nikakav drugi senzor, a vaše koordinate zaokružene na otprilike kilometar. Zahtijeva verziju 2026.9.5 ili noviju, onu koja se mjeri. Isključeno dok ga ne uključite."
         }
       }
+    },
+    "error": {
+      "invalid_url": "Ovo nije web-adresa.",
+      "weather_no_answer": "Nisu stigli upotrebljivi vremenski podaci. Provjerite adresu i ključ."
     }
   },
   "selector": {

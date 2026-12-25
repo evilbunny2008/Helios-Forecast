@@ -23,12 +23,14 @@
           "battery_max_discharge_kw": "Maks. akumulatora izlādes jauda (kW, neobligāti)",
           "battery_min_soc": "Akumulatora rezerve, minimālais uzlādes līmenis (%, noklusējums 10)",
           "battery_efficiency": "Akumulatora cikla lietderības koeficients (%, noklusējums 90)",
-          "curtailment_entity": "Ierobežošanas signāls (binārs sensors, input boolean vai slēdzis, neobligāts)"
+          "curtailment_entity": "Ierobežošanas signāls (binārs sensors, input boolean vai slēdzis, neobligāts)",
+          "horizon_profile": "Horizonta profils (neobligāti, 24 ar komatu atdalīti šķēršļu pacēluma leņķi)"
         },
         "data_description": {
           "production_entity": "Kumulatīvs enerģijas sensors (kWh), piem., invertora vai skaitītāja kopējā ražošana. Jaudas sensors (W) nedarbosies: tam nav ilgtermiņa summas statistikas, tāpēc mācīšanās un uzticamības indekss paliktu izslēgti.",
           "battery_soc_entity": "Aizpildiet ietilpību un šo sensoru, lai ieslēgtu uzlādes līmeņa prognozi. Mājas patēriņš tiek ņemts no Enerģijas paneļa, sensors šeit nav vajadzīgs.",
-          "curtailment_entity": "Ieslēgts, kamēr invertors tiek ierobežots iemesla dēļ, ko debesis neizskaidro: pilna baterija, nulles eksports, tīkla limits. Atzīmētās stundas netiek mācītas kā zema ražošana. Bez tā pilna baterija tik un tā tiek noteikta pēc uzlādes līmeņa sensora un invertora limita."
+          "curtailment_entity": "Ieslēgts, kamēr invertors tiek ierobežots iemesla dēļ, ko debesis neizskaidro: pilna baterija, nulles eksports, tīkla limits. Atzīmētās stundas netiek mācītas kā zema ražošana. Bez tā pilna baterija tik un tā tiek noteikta pēc uzlādes līmeņa sensora un invertora limita.",
+          "horizon_profile": "Fiziskais 360° horizonta ēnojuma profils kā 24 šķēršļu pacēluma leņķi grādos (no 0 līdz 90), nolasīti pulksteņrādītāja virzienā ar 15° azimuta intervālu no ziemeļiem (0°): 1. vērtība ir pie 0° (Ziemeļi), 7. pie 90° (Austrumi), 13. pie 180° (Dienvidi), 19. pie 270° (Rietumi). Ievadiet kā ar komatu atdalītas vērtības (piem., 0, 0, 0, 10, 15, 20, 15, 10, 0...). Var norādīt vairāk vērtību ar vienādiem intervāliem: 360 nozīmē vienu uz grādu."
         }
       },
       "line": {
@@ -42,7 +44,13 @@
           "tracker": "Saules sekotājs",
           "latitude": "Platums šai līnijai (neobligāti)",
           "longitude": "Garums šai līnijai (neobligāti)",
-          "add_another": "Pievienot vēl vienu paneļu līniju"
+          "add_another": "Pievienot vēl vienu paneļu līniju",
+          "horizon_profile": "Horizonta profils (neobligāti, 24 ar komatu atdalīti šķēršļu pacēluma leņķi)",
+          "in_series_with_previous": "Slēgta virknē ar iepriekšējo rindu"
+        },
+        "data_description": {
+          "horizon_profile": "Fiziskais 360° horizonta ēnojuma profils kā 24 šķēršļu pacēluma leņķi grādos (no 0 līdz 90), nolasīti pulksteņrādītāja virzienā ar 15° azimuta intervālu no ziemeļiem (0°): 1. vērtība ir pie 0° (Ziemeļi), 7. pie 90° (Austrumi), 13. pie 180° (Dienvidi), 19. pie 270° (Rietumi). Ievadiet kā ar komatu atdalītas vērtības (piem., 0, 0, 0, 10, 15, 20, 15, 10, 0...). Var norādīt vairāk vērtību ar vienādiem intervāliem: 360 nozīmē vienu uz grādu.",
+          "in_series_with_previous": "Abas rindas veido vienu virkni vienā invertora ieejā: vājāk apgaismotā tad bremzē otru."
         }
       }
     }
@@ -55,6 +63,8 @@
         "menu_options": {
           "settings": "Rediģēt iestatījumus (atrašanās vieta, invertors, ražošanas sensors, baterija, ierobežojuma signāls)",
           "lines": "Rediģēt paneļu līnijas",
+          "limits": "Ierobežojumi un akumulatora dati",
+          "weather": "Laikapstākļu avots",
           "benchmark": "Piedalies kopienas salīdzinājumā"
         }
       },
@@ -93,7 +103,39 @@
           "latitude": "Platums šai līnijai (neobligāti)",
           "longitude": "Garums šai līnijai (neobligāti)",
           "remove_this_line": "Noņemt šo paneļu līniju",
-          "add_another": "Pievienot vēl vienu paneļu līniju"
+          "add_another": "Pievienot vēl vienu paneļu līniju",
+          "horizon_profile": "Horizonta profils (neobligāti, 24 ar komatu atdalīti šķēršļu pacēluma leņķi)",
+          "in_series_with_previous": "Slēgta virknē ar iepriekšējo rindu"
+        },
+        "data_description": {
+          "horizon_profile": "Fiziskais 360° horizonta ēnojuma profils kā 24 šķēršļu pacēluma leņķi grādos (no 0 līdz 90), nolasīti pulksteņrādītāja virzienā ar 15° azimuta intervālu no ziemeļiem (0°): 1. vērtība ir pie 0° (Ziemeļi), 7. pie 90° (Austrumi), 13. pie 180° (Dienvidi), 19. pie 270° (Rietumi). Ievadiet kā ar komatu atdalītas vērtības (piem., 0, 0, 0, 10, 15, 20, 15, 10, 0...). Var norādīt vairāk vērtību ar vienādiem intervāliem: 360 nozīmē vienu uz grādu.",
+          "in_series_with_previous": "Abas rindas veido vienu virkni vienā invertora ieejā: vājāk apgaismotā tad bremzē otru."
+        }
+      },
+      "limits": {
+        "title": "Helios Forecast: ierobežojumi un akumulatora dati",
+        "description": "Sistēmām, kuru ražošana tiek ierobežota vai kuru akumulatora iestatījumi mainās. Ja tas neattiecas uz jums, atstājiet visu tukšu.",
+        "data": {
+          "export_limit_kw": "Nodošanas tīklā ierobežojums (kW, 0 = nodošana aizliegta)",
+          "ac_limit_kw": "Invertora AC izejas ierobežojums (kW, neobligāts)",
+          "battery_max_soc": "Akumulatora maksimālais uzlādes līmenis (%, neobligāts)",
+          "battery_capacity_entity": "Akumulatora ietilpība no entītijas (neobligāta)",
+          "battery_min_soc_entity": "Akumulatora rezerve no entītijas (neobligāta)",
+          "battery_max_soc_entity": "Maksimālais uzlādes līmenis no entītijas (neobligāts)",
+          "battery_charge_schedule": "Piespiedu uzlādes stundas (grafiks, neobligāts)",
+          "battery_discharge_schedule": "Piespiedu izlādes stundas (grafiks, neobligāts)"
+        },
+        "data_description": {
+          "export_limit_kw": "Prognoze tad tiek ierobežota līdz tam, ko var uzņemt māja, akumulators un tīkls, un zudumi tiek rādīti atsevišķi. Tā izmanto tīkla skaitītājus no jūsu Enerģijas paneļa. Atstājiet tukšu, ja nodošanu nekas neierobežo. Ja jums ir akumulators, iestatījumos norādiet arī tā ietilpību un uzlādes līmeni: ierobežojums tos gaida.",
+          "battery_charge_schedule": "Izveidojiet Home Assistant grafika palīgu ar savām lētajām vai bezmaksas stundām un izvēlieties to šeit."
+        }
+      },
+      "weather": {
+        "title": "Helios Forecast: laikapstākļu avots",
+        "description": "Tiem, kam ir savs Open-Meteo plāns vai savs Open-Meteo serveris. Atstājiet abus laukus tukšus, lai, tāpat kā gandrīz visi, izmantotu bezmaksas publisko pakalpojumu. Adrese izskatās šādi: {example}; ar Open-Meteo plānu pietiek ar atslēgu.",
+        "data": {
+          "weather_url": "Servera adrese (neobligāti)",
+          "weather_api_key": "API atslēga (neobligāti)"
         }
       },
       "benchmark": {
@@ -106,6 +148,10 @@
           "benchmark_enabled": "Reizi stundā nosūta to, ko šī iekārta prognozē, lai to varētu salīdzināt ar patiesi saražoto. Rezultāti tiek publicēti atklāti vietnē {url}. Tiek nosūtīta tikai paneļu ģeometrija, prognozētā līkne, izmērītā ražošana un uzticamības indekss: nekādu entītiju nosaukumu, nekāda patēriņa, nekādu citu sensoru, un jūsu koordinātas noapaļotas līdz aptuveni kilometram. Nepieciešama versija 2026.9.5 vai jaunāka, tā ir mērītā versija. Izslēgts, kamēr to neieslēdzat."
         }
       }
+    },
+    "error": {
+      "invalid_url": "Šī nav tīmekļa adrese.",
+      "weather_no_answer": "Izmantojami laikapstākļu dati netika saņemti. Pārbaudiet adresi un atslēgu."
     }
   },
   "selector": {

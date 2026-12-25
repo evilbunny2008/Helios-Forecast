@@ -23,12 +23,14 @@
           "battery_max_discharge_kw": "Maks. utladningseffekt for batteri (kW, valgfritt)",
           "battery_min_soc": "Batterireserve, minimalt ladenivå (%, standard 10)",
           "battery_efficiency": "Batteriets rundturs-virkningsgrad (%, standard 90)",
-          "curtailment_entity": "Begrensningssignal (binær sensor, input boolean eller bryter, valgfritt)"
+          "curtailment_entity": "Begrensningssignal (binær sensor, input boolean eller bryter, valgfritt)",
+          "horizon_profile": "Horisontprofil (valgfri, 24 kommaseparerte hindringshøydevinkler)"
         },
         "data_description": {
           "production_entity": "En kumulativ energisensor (kWh), f.eks. inverterens eller strømmålerens totale produksjon. En effektsensor (W) fungerer ikke: den har ingen langtidsstatistikk for summen, så læringen og pålitelighetsindeksen ville forbli av.",
           "battery_soc_entity": "Fyll inn kapasiteten og denne sensoren for å slå på ladenivåprojeksjonen. Husforbruket hentes fra Energi-dashbordet ditt, så det trengs ingen sensor her.",
-          "curtailment_entity": "På så lenge inverteren holdes tilbake av en grunn himmelen ikke forklarer: fullt batteri, null eksport, nettgrense. Timene den markerer læres ikke som lav produksjon. Uten den oppdages et fullt batteri fortsatt fra ladetilstandssensoren og invertertaket."
+          "curtailment_entity": "På så lenge inverteren holdes tilbake av en grunn himmelen ikke forklarer: fullt batteri, null eksport, nettgrense. Timene den markerer læres ikke som lav produksjon. Uten den oppdages et fullt batteri fortsatt fra ladetilstandssensoren og invertertaket.",
+          "horizon_profile": "Fysisk 360° horisontskyggeprofil som 24 hindringshøydevinkler i grader (0 til 90), samplet med klokken i 15° asimutintervaller fra nord (0°): 1. verdi ved 0° (Nord), 7. ved 90° (Øst), 13. ved 180° (Sør), 19. ved 270° (Vest). Angi som kommaseparerte verdier (f.eks. 0, 0, 0, 10, 15, 20, 15, 10, 0...). Flere verdier er greit, jevnt fordelt: 360 betyr én per grad."
         }
       },
       "line": {
@@ -42,7 +44,13 @@
           "tracker": "Solfølger",
           "latitude": "Breddegrad for denne linjen (valgfritt)",
           "longitude": "Lengdegrad for denne linjen (valgfritt)",
-          "add_another": "Legg til en ny panelrekke"
+          "add_another": "Legg til en ny panelrekke",
+          "horizon_profile": "Horisontprofil (valgfri, 24 kommaseparerte hindringshøydevinkler)",
+          "in_series_with_previous": "Seriekoblet med forrige linje"
+        },
+        "data_description": {
+          "horizon_profile": "Fysisk 360° horisontskyggeprofil som 24 hindringshøydevinkler i grader (0 til 90), samplet med klokken i 15° asimutintervaller fra nord (0°): 1. verdi ved 0° (Nord), 7. ved 90° (Øst), 13. ved 180° (Sør), 19. ved 270° (Vest). Angi som kommaseparerte verdier (f.eks. 0, 0, 0, 10, 15, 20, 15, 10, 0...). Flere verdier er greit, jevnt fordelt: 360 betyr én per grad.",
+          "in_series_with_previous": "De to linjene danner én streng på én inngang: den minst belyste holder da den andre tilbake."
         }
       }
     }
@@ -55,6 +63,8 @@
         "menu_options": {
           "settings": "Rediger innstillinger (plassering, inverter, produksjonssensor, batteri, begrensningssignal)",
           "lines": "Rediger panelrekker",
+          "limits": "Grenser og batteridetaljer",
+          "weather": "Værkilde",
           "benchmark": "Delta i fellesskapets test"
         }
       },
@@ -93,7 +103,39 @@
           "latitude": "Breddegrad for denne linjen (valgfritt)",
           "longitude": "Lengdegrad for denne linjen (valgfritt)",
           "remove_this_line": "Fjern denne panelrekken",
-          "add_another": "Legg til en ny panelrekke"
+          "add_another": "Legg til en ny panelrekke",
+          "horizon_profile": "Horisontprofil (valgfri, 24 kommaseparerte hindringshøydevinkler)",
+          "in_series_with_previous": "Seriekoblet med forrige linje"
+        },
+        "data_description": {
+          "horizon_profile": "Fysisk 360° horisontskyggeprofil som 24 hindringshøydevinkler i grader (0 til 90), samplet med klokken i 15° asimutintervaller fra nord (0°): 1. verdi ved 0° (Nord), 7. ved 90° (Øst), 13. ved 180° (Sør), 19. ved 270° (Vest). Angi som kommaseparerte verdier (f.eks. 0, 0, 0, 10, 15, 20, 15, 10, 0...). Flere verdier er greit, jevnt fordelt: 360 betyr én per grad.",
+          "in_series_with_previous": "De to linjene danner én streng på én inngang: den minst belyste holder da den andre tilbake."
+        }
+      },
+      "limits": {
+        "title": "Helios Forecast: grenser og batteridetaljer",
+        "description": "For anlegg som blir begrenset, eller der batteriinnstillingene endrer seg. La alt stå tomt hvis det ikke gjelder deg.",
+        "data": {
+          "export_limit_kw": "Grense for eksport til nettet (kW, 0 = ingen eksport tillatt)",
+          "ac_limit_kw": "Vekselretterens AC-grense (kW, valgfritt)",
+          "battery_max_soc": "Batteriets høyeste ladenivå (%, valgfritt)",
+          "battery_capacity_entity": "Batterikapasitet fra en entitet (valgfritt)",
+          "battery_min_soc_entity": "Batterireserve fra en entitet (valgfritt)",
+          "battery_max_soc_entity": "Høyeste ladenivå fra en entitet (valgfritt)",
+          "battery_charge_schedule": "Timer med tvungen lading (tidsplan, valgfritt)",
+          "battery_discharge_schedule": "Timer med tvungen utlading (tidsplan, valgfritt)"
+        },
+        "data_description": {
+          "export_limit_kw": "Prognosen begrenses da til det huset, batteriet og nettet kan ta imot, og tapet vises for seg. Den bruker nettmålerne i Energi-dashbordet ditt. La stå tomt hvis ingenting begrenser eksporten din. Har du et batteri, oppgi også kapasiteten og nivået i innstillingene: grensen venter på dem.",
+          "battery_charge_schedule": "Lag en tidsplan-hjelper i Home Assistant med de billige eller gratis timene dine, og velg den her."
+        }
+      },
+      "weather": {
+        "title": "Helios Forecast: værkilde",
+        "description": "For dem som har eget Open-Meteo-abonnement eller egen Open-Meteo-server. La begge feltene stå tomme for å bruke den gratis offentlige tjenesten, som nesten alle gjør. En adresse ser slik ut: {example}; med et Open-Meteo-abonnement holder det med nøkkelen.",
+        "data": {
+          "weather_url": "Serveradresse (valgfritt)",
+          "weather_api_key": "API-nøkkel (valgfritt)"
         }
       },
       "benchmark": {
@@ -106,6 +148,10 @@
           "benchmark_enabled": "Sender én gang i timen hva dette anlegget forutsier, slik at det kan sammenlignes med hva det virkelig produserte. Resultatene publiseres åpent på {url}. Bare panelenes geometri, den forutsagte kurven, den målte produksjonen og pålitelighetsindeksen sendes: ingen entitetsnavn, intet forbruk, ingen annen sensor, og koordinatene dine avrundet til omtrent en kilometer. Krever 2026.9.5 eller nyere, versjonen som måles. Av inntil du slår det på."
         }
       }
+    },
+    "error": {
+      "invalid_url": "Dette er ikke en nettadresse.",
+      "weather_no_answer": "Det kom ikke noe brukbart vær tilbake. Kontroller adressen og nøkkelen."
     }
   },
   "selector": {

@@ -30,6 +30,11 @@ class ConsumptionSources:
     -1 subtracts (grid exported, battery charged)."""
 
     signed: Dict[str, int]
+    # Among them, the grid meters: what was bought, and what was sold.
+    grid_import: List[str] = field(default_factory=list)
+    grid_export: List[str] = field(default_factory=list)
+    # And those of the batteries, both ways.
+    battery: List[str] = field(default_factory=list)
 
 
 def _add(signed: Dict[str, int], stat_id: Optional[str], sign: int) -> None:
@@ -45,6 +50,9 @@ def consumption_sources(prefs: Optional[dict]) -> ConsumptionSources:
     simply drop out.
     """
     signed: Dict[str, int] = {}
+    bought: List[str] = []
+    sold: List[str] = []
+    battery: List[str] = []
     for src in (prefs or {}).get("energy_sources") or []:
         source_type = src.get("type")
         if source_type == "solar":
@@ -52,14 +60,26 @@ def consumption_sources(prefs: Optional[dict]) -> ConsumptionSources:
         elif source_type == "battery":
             _add(signed, src.get("stat_energy_from"), +1)  # discharge, out of the battery
             _add(signed, src.get("stat_energy_to"), -1)  # charge, into the battery
+            battery += [src.get("stat_energy_from"), src.get("stat_energy_to")]
         elif source_type == "grid":
-            # A grid source carries its meters in two required lists and never at the top level
-            # (homeassistant/components/energy/data.py, GRID_SOURCE_SCHEMA).
+            # The dashboard keeps the grid meters at the top level since the unified source format
+            # (homeassistant/components/energy/data.py, GRID_SOURCE_SCHEMA): the import meter in
+            # stat_energy_from, the export meter in stat_energy_to. The older flow_from / flow_to
+            # lists are kept for configurations still stored in the previous format.
+            _add(signed, src.get("stat_energy_from"), +1)  # import
+            _add(signed, src.get("stat_energy_to"), -1)  # export
             for flow in src.get("flow_from") or []:
                 _add(signed, flow.get("stat_energy_from"), +1)  # import
             for flow in src.get("flow_to") or []:
                 _add(signed, flow.get("stat_energy_to"), -1)  # export
-    return ConsumptionSources(signed=signed)
+            bought += [src.get("stat_energy_from"), *(f.get("stat_energy_from") for f in src.get("flow_from") or [])]
+            sold += [src.get("stat_energy_to"), *(f.get("stat_energy_to") for f in src.get("flow_to") or [])]
+    return ConsumptionSources(
+        signed=signed,
+        grid_import=[i for i in bought if i],
+        grid_export=[i for i in sold if i],
+        battery=[i for i in battery if i],
+    )
 
 
 @dataclass(frozen=True)

@@ -23,12 +23,14 @@
           "battery_max_discharge_kw": "Akun suurin purkausteho (kW, valinnainen)",
           "battery_min_soc": "Akun varaus, vähimmäisvaraustila (%, oletus 10)",
           "battery_efficiency": "Akun edestakainen hyötysuhde (%, oletus 90)",
-          "curtailment_entity": "Rajoitussignaali (binäärianturi, input boolean tai kytkin, valinnainen)"
+          "curtailment_entity": "Rajoitussignaali (binäärianturi, input boolean tai kytkin, valinnainen)",
+          "horizon_profile": "Horisonttiprofiili (valinnainen, 24 pilkuilla erotettua esteen korotuskulmaa)"
         },
         "data_description": {
           "production_entity": "Kumulatiivinen energia-anturi (kWh), esim. invertterin tai energiamittarin kokonaistuotanto. Tehoanturi (W) ei toimi: sillä ei ole pitkän aikavälin summatilastoja, joten oppiminen ja luotettavuusindeksi jäisivät pois päältä.",
           "battery_soc_entity": "Täytä kapasiteetti ja tämä anturi ottaaksesi varaustilan ennusteen käyttöön. Kodin kulutus haetaan Energia-koontinäytöstä, joten tähän ei tarvita anturia.",
-          "curtailment_entity": "Päällä, kun invertteriä rajoitetaan syystä, jota taivas ei selitä: täysi akku, nollasyöttö, verkkoraja. Merkittyjä tunteja ei opita matalana tuotantona. Ilman sitä täysi akku tunnistetaan silti varaustila-anturista ja invertterin rajasta."
+          "curtailment_entity": "Päällä, kun invertteriä rajoitetaan syystä, jota taivas ei selitä: täysi akku, nollasyöttö, verkkoraja. Merkittyjä tunteja ei opita matalana tuotantona. Ilman sitä täysi akku tunnistetaan silti varaustila-anturista ja invertterin rajasta.",
+          "horizon_profile": "Fyysinen 360° horisontin varjostusprofiili 24 esteen korotuskulmana asteina (0 - 90), mitattuna myötäpäivään 15° atsimuuttivälein pohjoisesta (0°) alkaen: 1. arvo on 0° (Pohjoinen), 7. on 90° (Itä), 13. on 180° (Etelä), 19. on 270° (Länsi). Syötä pilkuilla erotettuina arvoina (esim. 0, 0, 0, 10, 15, 20, 15, 10, 0...). Arvoja saa olla enemmän tasavälein: 360 tarkoittaa yhtä astetta kohti."
         }
       },
       "line": {
@@ -42,7 +44,13 @@
           "tracker": "Aurinkoseuranta",
           "latitude": "Leveysaste tälle linjalle (valinnainen)",
           "longitude": "Pituusaste tälle linjalle (valinnainen)",
-          "add_another": "Lisää toinen paneelilinja"
+          "add_another": "Lisää toinen paneelilinja",
+          "horizon_profile": "Horisonttiprofiili (valinnainen, 24 pilkuilla erotettua esteen korotuskulmaa)",
+          "in_series_with_previous": "Kytketty sarjaan edellisen rivin kanssa"
+        },
+        "data_description": {
+          "horizon_profile": "Fyysinen 360° horisontin varjostusprofiili 24 esteen korotuskulmana asteina (0 - 90), mitattuna myötäpäivään 15° atsimuuttivälein pohjoisesta (0°) alkaen: 1. arvo on 0° (Pohjoinen), 7. on 90° (Itä), 13. on 180° (Etelä), 19. on 270° (Länsi). Syötä pilkuilla erotettuina arvoina (esim. 0, 0, 0, 10, 15, 20, 15, 10, 0...). Arvoja saa olla enemmän tasavälein: 360 tarkoittaa yhtä astetta kohti.",
+          "in_series_with_previous": "Rivit muodostavat yhden ketjun yhdessä invertterin tulossa: heikommin valaistu rajoittaa silloin toista."
         }
       }
     }
@@ -55,6 +63,8 @@
         "menu_options": {
           "settings": "Muokkaa asetuksia (sijainti, invertteri, tuotantoanturi, akku, rajoitussignaali)",
           "lines": "Muokkaa paneelilinjoja",
+          "limits": "Rajat ja akun tiedot",
+          "weather": "Säälähde",
           "benchmark": "Osallistu yhteisön vertailuun"
         }
       },
@@ -93,7 +103,39 @@
           "latitude": "Leveysaste tälle linjalle (valinnainen)",
           "longitude": "Pituusaste tälle linjalle (valinnainen)",
           "remove_this_line": "Poista tämä paneelilinja",
-          "add_another": "Lisää toinen paneelilinja"
+          "add_another": "Lisää toinen paneelilinja",
+          "horizon_profile": "Horisonttiprofiili (valinnainen, 24 pilkuilla erotettua esteen korotuskulmaa)",
+          "in_series_with_previous": "Kytketty sarjaan edellisen rivin kanssa"
+        },
+        "data_description": {
+          "horizon_profile": "Fyysinen 360° horisontin varjostusprofiili 24 esteen korotuskulmana asteina (0 - 90), mitattuna myötäpäivään 15° atsimuuttivälein pohjoisesta (0°) alkaen: 1. arvo on 0° (Pohjoinen), 7. on 90° (Itä), 13. on 180° (Etelä), 19. on 270° (Länsi). Syötä pilkuilla erotettuina arvoina (esim. 0, 0, 0, 10, 15, 20, 15, 10, 0...). Arvoja saa olla enemmän tasavälein: 360 tarkoittaa yhtä astetta kohti.",
+          "in_series_with_previous": "Rivit muodostavat yhden ketjun yhdessä invertterin tulossa: heikommin valaistu rajoittaa silloin toista."
+        }
+      },
+      "limits": {
+        "title": "Helios Forecast: rajat ja akun tiedot",
+        "description": "Laitteistoille, joiden tuotantoa rajoitetaan tai joiden akun asetukset muuttuvat. Jätä kaikki tyhjäksi, jos tämä ei koske sinua.",
+        "data": {
+          "export_limit_kw": "Verkkoon syötön raja (kW, 0 = syöttö kielletty)",
+          "ac_limit_kw": "Invertterin AC-lähtöraja (kW, valinnainen)",
+          "battery_max_soc": "Akun suurin varaustaso (%, valinnainen)",
+          "battery_capacity_entity": "Akun kapasiteetti entiteetistä (valinnainen)",
+          "battery_min_soc_entity": "Akun varanto entiteetistä (valinnainen)",
+          "battery_max_soc_entity": "Suurin varaustaso entiteetistä (valinnainen)",
+          "battery_charge_schedule": "Pakotetun latauksen tunnit (aikataulu, valinnainen)",
+          "battery_discharge_schedule": "Pakotetun purkamisen tunnit (aikataulu, valinnainen)"
+        },
+        "data_description": {
+          "export_limit_kw": "Ennuste rajataan siihen, minkä talo, akku ja verkko voivat ottaa vastaan, ja menetys näytetään erikseen. Se käyttää Energia-näkymän verkkomittareita. Jätä tyhjäksi, jos mikään ei rajoita syöttöäsi. Jos sinulla on akku, anna asetuksissa myös sen kapasiteetti ja varaustaso: raja odottaa niitä.",
+          "battery_charge_schedule": "Luo Home Assistantiin aikatauluapuri, jossa ovat halvat tai ilmaiset tuntisi, ja valitse se tässä."
+        }
+      },
+      "weather": {
+        "title": "Helios Forecast: säälähde",
+        "description": "Niille, joilla on oma Open-Meteo-tilaus tai oma Open-Meteo-palvelin. Jätä molemmat kentät tyhjiksi, niin käytät ilmaista julkista palvelua kuten lähes kaikki. Osoite näyttää tältä: {example}; Open-Meteo-tilauksella pelkkä avain riittää.",
+        "data": {
+          "weather_url": "Palvelimen osoite (valinnainen)",
+          "weather_api_key": "API-avain (valinnainen)"
         }
       },
       "benchmark": {
@@ -106,6 +148,10 @@
           "benchmark_enabled": "Lähettää kerran tunnissa sen, mitä tämä laitos ennustaa, jotta sitä voidaan verrata siihen, mitä se todella tuotti. Tulokset julkaistaan avoimesti osoitteessa {url}. Mukana kulkevat vain paneelien geometria, ennustettu käyrä, mitattu tuotanto ja luotettavuusindeksi: ei entiteettien nimiä, ei kulutusta, ei muita antureita, ja koordinaattisi pyöristettynä noin kilometriin. Vaatii version 2026.9.5 tai uudemman, eli mitattavan version. Pois päältä, kunnes kytket sen päälle."
         }
       }
+    },
+    "error": {
+      "invalid_url": "Tämä ei ole verkko-osoite.",
+      "weather_no_answer": "Käyttökelpoista säätä ei saatu. Tarkista osoite ja avain."
     }
   },
   "selector": {

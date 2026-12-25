@@ -28,17 +28,14 @@ Home Assistant already knows how to show it.
 
 ---
 
-> ### Update to 2026.9.6 as soon as you can
+> ### Please update to 2026.12.0
 >
-> Every version before this one could take an entire hour of long-term statistics down with it, and
-> not only its own: when the recorder's hourly compile hit the collision this integration caused, it
-> rolled the whole hour back, so **every integration on that machine silently lost that hour of
-> history**. It was not rare. On one instance, two hours of a single day kept 14 series out of 494.
+> Every forecast here is made of [Open-Meteo](https://open-meteo.com/), a free service, and earlier versions asked it for
+> far too much, all at the same minute. The fix only works where it is installed.
 >
-> The cause was here since the first version and it is fixed at the root rather than worked around,
-> so nothing you can configure avoids it on an older version. Your archived history is moved to the
-> new series on the first start, hour by hour, and the old one is deleted only once every hour of it
-> has been read back at its new home. The [changelog](CHANGELOG.md) says exactly what it does.
+> If you come from before 2026.9.6, there is a second reason: those versions could take an entire hour of long-term
+> statistics down with them, for **every integration on the machine**. The [changelog](CHANGELOG.md) says exactly what
+> was wrong and how your history is moved.
 
 ## The community benchmark, if you want in
 
@@ -65,9 +62,12 @@ Helios Forecast is in the **HACS default store**.
 3. Go to **Settings** > **Devices and services** > **Add integration**, and search for **Helios Forecast**.
 4. Fill in your first panel line: orientation, peak power, and your PV production sensor.
 
-> The production sensor must be a **cumulative energy sensor in kWh**, your
-> inverter's or meter's running total, not an instantaneous power sensor in W.
-> Only an energy sensor carries the long-term statistics the learning reads.
+> The production sensor must be a **cumulative energy sensor** (kWh, Wh or
+> MWh), your inverter's or meter's running total, not an instantaneous power
+> sensor in W. Home Assistant converts it to kWh for the learning; only an
+> energy sensor carries the long-term statistics. It must count your panels
+> only: a wind turbine has its place in the Energy dashboard, where your home's
+> consumption is worked out, but not in this sensor.
 
 <details>
 <summary>About the "custom integration" warning in your log</summary>
@@ -160,6 +160,45 @@ With more than one installation, pass `config_entry_id` (from **Settings** >
 {{ state_attr('sensor.helios_forecast_power_now', 'forecast') }}
 ```
 
+**Day by day.** Each `energy_day_1` (today) to `energy_day_7` sensor carries its own hours in an `hours` attribute, the
+shape seven-day forecast cards read, and the day's low and high as `p10_kwh` and `p90_kwh`: eight days in ten end up
+between the two.
+
+**For evcc.** `GET /api/helios_forecast/evcc` answers in the format of evcc's custom solar forecast, watts per quarter
+of an hour in UTC. It asks for a long-lived access token of your Home Assistant user, and for `?entry_id=` when you have
+several installations:
+
+```yaml
+tariffs:
+  solar:
+    - type: custom
+      tariff: solar
+      forecast:
+        source: http
+        uri: http://homeassistant.local:8123/api/helios_forecast/evcc
+        headers:
+          Authorization: Bearer YOUR_LONG_LIVED_TOKEN
+```
+
+---
+
+## When something holds your installation back
+
+The forecast learns the sky. If your installation may not export, or only so much, or if its inverter passes less than
+its panels make, part of that sun has nowhere to go once the battery is full. Tell it in **Configure** > **Limits and
+battery details**, and the forecast is held to what your home, your battery and the grid can take, hour by hour, as the
+battery fills. Two sensors say what is lost: **Power held back now** and **Energy held back today**, which is the sun you
+could still use by starting something.
+
+- **Grid export limit**: 0 when no export is allowed. It needs the grid meters of your Energy dashboard, which also show
+  the past hours spent at the limit, so that they are not learned as a dark sky.
+- **Inverter AC output limit**: for hybrids whose battery takes on the DC side what the inverter cannot pass.
+
+If you have a battery, give its capacity and its state of charge sensor in the settings as well. As long as the Energy
+dashboard shows a battery the integration was not told of, the limits are not applied, and the log says so.
+
+It rests on what your home usually uses at that hour of the week, so read it as an estimate.
+
 ---
 
 ## Predicted battery state of charge
@@ -171,14 +210,16 @@ extra sensor to wire), and integrates the battery's charge from your current SoC
 
 Turn it on in the integration settings by filling in your **battery capacity** and
 your **state-of-charge sensor**; the reserve, efficiency and charge/discharge
-limits are optional. A **Predicted battery state of charge** sensor then appears,
+limits are optional. In **Limits and battery details** you can also set the highest level it charges to, read the
+capacity, the reserve and that level from entities when they change over time, and give the hours you force it to
+charge or discharge, a free or cheap tariff for instance, as a **schedule** helper. A **Predicted battery state of charge** sensor then appears,
 carrying the full curve as its `forecast` attribute (plus the projected low and
 high over those 48 hours, when each is reached, the forecast reliability so you
 know how far to trust it, and `consumption_coverage`, how much of the learn window
 each Energy dashboard source had data for, since a source with gaps is the usual
 reason a projection runs optimistic). Four companion entities, disabled by default, carry the
-same low and high with their times (`battery_min_soc`, `battery_min_soc_time`,
-`battery_max_soc`, `battery_max_soc_time`) for a tile or an automation.
+same low and high with their times (*Battery minimum state of charge*, *Battery maximum state of
+charge*, and the time of each) for a tile or an automation.
 
 It predicts, it never commands. Sending the charge order stays with your own
 automation, which knows your inverter; Helios just tells it what's coming:
@@ -215,13 +256,14 @@ better as it sees more of your history.
 
 ## How it learns
 
-It starts from physics: Open-Meteo horizontal irradiance transposed onto each panel
-orientation, the direct and diffuse split, snow cover, combined with your
-installation geometry and a cell-temperature derate so hot days are not
-over-predicted.
+It starts from physics: horizontal irradiance from Open-Meteo, the mean of four
+weather services, transposed onto each panel orientation, the direct and diffuse
+split, the snow lying on the panels, combined with your installation geometry, a
+cell-temperature derate so hot days are not over-predicted, and what a low sun
+usually loses to roofs, trees and haze.
 
 Then it stops trusting the physics alone. It learns a correction from your home's
-own recorded production, matching past hours on cloud cover, sun geometry and
+own recorded production, matching past hours on the light, sun geometry and
 outdoor temperature, and reading each of them as the ratio between what your
 installation made and what the physics said it would, so that today's geometry
 stays the physics' business and the history only says how your site departs from
@@ -284,6 +326,29 @@ shared settings or the lines later. Each line can also override the shared
 inverter cap and GPS coordinates, for a micro-inverter string that saturates on
 its own or a line mounted somewhere other than the entry's home location.
 
+**One string across two faces.** Lines wired in series share one current, the one the less lit panels let through. Tick
+*wired in series with the previous line* on the second one, and both are forecast at what the weaker delivers.
+
+**A hill, a building, a wood on the horizon.** The learning finds what hides your sun, but slowly, and never quite as
+sharply as an edge. If you know your horizon, give it as a profile: the height in degrees of what stands there, evenly
+spaced clockwise from north, 24 values (one every 15 degrees) or up to 720 from a terrain model.
+
+---
+
+## Your own weather source
+
+The weather comes from the free public service of [Open-Meteo](https://open-meteo.com/), which is for
+non-commercial use. If you have a plan of your own, or run your own Open-Meteo server, go to **Configure** >
+**Weather source**:
+
+- **An Open-Meteo plan:** the API key alone is enough.
+- **Your own server, or a relay:** its address, `https://weather.example.org` for instance. The key is added to each
+  request when you give one. It has to answer `/v1/forecast` as Open-Meteo does, with the
+  [same models](custom_components/helios_forecast/openmeteo.py).
+
+They are tried when you save, and both are masked in the diagnostics file. Requests are made as sparingly as with the
+public service: one set an hour at most, and the past only once.
+
 ---
 
 ## Works with the Helios card
@@ -345,3 +410,7 @@ Helios Forecast, a self-learning solar forecast integration for Home Assistant.
 Copyright (C) 2026 Jérôme CREMOUX (ReikanYsora).
 
 Licensed under the GNU General Public License v3.0, see [LICENSE](LICENSE).
+
+---
+
+Helios is built by ReikanYsora, in partnership with AI (Claude). Every decision, and every release, is mine.

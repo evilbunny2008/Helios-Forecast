@@ -59,6 +59,23 @@ def test_sources_grid_flow_lists() -> None:
     assert consumption_sources(prefs).signed == {"sensor.import": 1, "sensor.export": -1}
 
 
+def test_sources_grid_unified_top_level_meters() -> None:
+    # The unified Energy source format (HA 2026.9 and later) writes the meters at the top level
+    # instead of the flow lists; both directions must survive, or home consumption loses the grid.
+    prefs = {
+        "energy_sources": [
+            {
+                "type": "grid",
+                "stat_energy_from": "sensor.import",
+                "stat_energy_to": "sensor.export",
+            }
+        ]
+    }
+    got = consumption_sources(prefs)
+    assert got.signed == {"sensor.import": 1, "sensor.export": -1}
+    assert (got.grid_import, got.grid_export) == (["sensor.import"], ["sensor.export"])
+
+
 def test_sources_missing_pieces_drop_out() -> None:
     assert consumption_sources(None).signed == {}
     assert consumption_sources({}).signed == {}
@@ -167,3 +184,9 @@ def test_well_covered_sources_keep_every_hour() -> None:
     profile = build_consumption_profile(sources, buckets, _UTC)
     assert profile is not None
     assert profile.samples == 48
+
+
+def test_the_battery_meters_are_told_apart() -> None:
+    prefs = {"energy_sources": [{"type": "battery", "stat_energy_from": "sensor.out", "stat_energy_to": "sensor.in"}]}
+    assert consumption_sources(prefs).battery == ["sensor.out", "sensor.in"]
+    assert consumption_sources({}).battery == []

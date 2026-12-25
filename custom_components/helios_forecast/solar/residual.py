@@ -19,13 +19,13 @@ Pure, no Home Assistant imports.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import List, Optional
+from typing import List, Optional, Sequence
 
-from .irradiance import snow_cover_factor
 from .geometry import sun_position
 from .power import PvLayout, WeatherSample, compute_pv_power_per_array
+from .series import sample_series
 
 # Learning window and cell grid.
 LEARN_DAYS = 60
@@ -89,8 +89,13 @@ class SkyResidualInput:
     diffuse: List[float]
     temp: List[float]
     wind: List[float]
-    snow: List[float]
     now_ms: float
+    # Hours a panel was under snow: what they produced says nothing of the sky.
+    snowy: List[bool] = field(default_factory=list)
+
+
+def _read(inp: SkyResidualInput, column: Sequence[Optional[float]], ms: float) -> Optional[float]:
+    return sample_series((), column, ms, inp.cloud_times)
 
 
 def _dt(ms: float) -> datetime:
@@ -108,6 +113,24 @@ def implausible_hour(kwh: float, start_ms: float, end_ms: float, total_kwp: floa
     if hours <= 0 or total_kwp <= 0:
         return False
     return kwh / hours > ABOVE_PANELS_RATIO * total_kwp
+
+
+def without_catch_ups(production: List[ProductionBucket], total_kwp: float) -> List[ProductionBucket]:
+    """The history without the hours where the meter was silent, then caught up.
+
+    A meter read through a cloud service goes quiet for hours and then books everything at once. The catch-up is
+    an hour no panel could deliver and was already refused; the silent hours before it were not, and
+    taught that a bright sky gives nothing (#71). Both go. A silence that ends on an ordinary hour stays:
+    nothing tells it from a night or a snowed-in roof.
+    """
+    out: List[ProductionBucket] = []
+    for bucket in production:
+        if implausible_hour(bucket.kwh, bucket.start_ms, bucket.end_ms, total_kwp):
+            while out and out[-1].kwh == 0:
+                out.pop()
+            continue
+        out.append(bucket)
+    return out
 
 
 def sample_sky_residual(sky_map: SkyResidualMap, az_deg: float, alt_deg: float) -> float:
@@ -141,16 +164,16 @@ def sample_sky_residual(sky_map: SkyResidualMap, az_deg: float, alt_deg: float) 
     return num / den if den > 0 else g
 
 
-def capped_model_kwh(pcts: List[float], layout: PvLayout, k: float, snow: float) -> float:
+def capped_model_kwh(pcts: List[float], layout: PvLayout, k: float) -> float:
     """Per-array watts (share of ``k``), each clipped at its own inverter cap before summing, then
     converted to kWh. Mirrors forecast.py's per-array-cap-then-sum shape. The entry-level cap is not
     applied here: callers add it around this result, the way forecast.py clips the summed watts."""
     orientations = layout.orientations
     if not orientations or len(pcts) != len(orientations):
-        return max(0.0, pcts[0] * k * snow) / 1000.0
+        return max(0.0, pcts[0] * k) / 1000.0
     total_w = 0.0
     for i, pct_i in enumerate(pcts):
-        watts = pct_i * layout.shares[i] * k * snow
+        watts = pct_i * layout.shares[i] * k
         cap = layout.caps[i] if i < len(layout.caps) else math.inf
         total_w += min(cap, max(0.0, watts))
     return total_w / 1000.0
@@ -183,16 +206,9 @@ def build_sky_residual_map(inp: SkyResidualInput) -> Optional[SkyResidualMap]:
             continue
 
         ci = _nearest_cloud_idx(inp.cloud_times, mid)
-        cloud = _clamp_pct(inp.cloud[ci]) if ci >= 0 else 0.0
-        ghi = inp.shortwave[ci] if ci >= 0 else None
-        direct = inp.direct[ci] if ci >= 0 else None
-        diffuse = inp.diffuse[ci] if ci >= 0 else None
-        temp = inp.temp[ci] if ci >= 0 else None
-        wind = inp.wind[ci] if ci >= 0 else None
-        snow = inp.snow[ci] if ci >= 0 else None
-
-        sample = WeatherSample(cloud=cloud, ghi=ghi, direct=direct, diffuse=diffuse, temp=temp, wind=wind)
-        snow_factor = snow_cover_factor(snow, temp)
+        if 0 <= ci < len(inp.snowy) and inp.snowy[ci]:
+            continue
+        cloud = _clamp_pct(_read(inp, inp.cloud, mid))
 
         w_sum_kwh = 0.0
         w_n = 0
@@ -201,11 +217,22 @@ def build_sky_residual_map(inp: SkyResidualInput) -> Optional[SkyResidualMap]:
             moment = _dt(sub_t)
             if sun_position(moment, inp.lat, inp.lon).altitude <= 0:
                 continue
+            # The weather of that instant, as the forecast reads it. The value at the top of the hour stood
+            # for all of it, which lagged the sun by half an hour: too little light every morning, too much every
+            # evening, and the map learned the opposite of both.
+            sample = WeatherSample(
+                cloud=_clamp_pct(_read(inp, inp.cloud, sub_t)),
+                ghi=_read(inp, inp.shortwave, sub_t),
+                direct=_read(inp, inp.direct, sub_t),
+                diffuse=_read(inp, inp.diffuse, sub_t),
+                temp=_read(inp, inp.temp, sub_t),
+                wind=_read(inp, inp.wind, sub_t),
+            )
             pcts = compute_pv_power_per_array(moment, inp.lat, inp.lon, sample, inp.layout)
             # The entry-level cap on top of the per-array ones, exactly as the forecast path applies
             # them. Left off, a DC-oversized array teaches the map that the sky is dimmer than it is
             # around noon, and the map then takes that off every cloudy hour that never clips.
-            w_sum_kwh += min(inp.inverter_max_w, capped_model_kwh(pcts, inp.layout, k, snow_factor) * 1000.0) / 1000.0
+            w_sum_kwh += min(inp.inverter_max_w, capped_model_kwh(pcts, inp.layout, k) * 1000.0) / 1000.0
             w_n += 1
         if w_n == 0:
             continue

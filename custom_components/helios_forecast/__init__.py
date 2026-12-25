@@ -16,6 +16,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from .const import DOMAIN
+from .refresh import refresh_phase
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -34,8 +35,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     from homeassistant.const import Platform
     from homeassistant.helpers import issue_registry as ir
 
-    from . import archive, services, websocket
-    from .config import CONF_BATTERY_SOC_ENTITY
+    from . import archive, export, services, websocket
+    from .config import CONF_BATTERY_CAPACITY_ENTITY, CONF_BATTERY_SOC_ENTITY
     from .coordinator import HeliosForecastCoordinator
 
     # Clear the legacy multi-line repair issue if one is still registered against this entry.
@@ -49,12 +50,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # hour, see coordinator._last_archive_hour), so without this nudge the just-elapsed hour stays
     # served from the unclamped live series for up to 30 minutes.
     #
-    # A few minutes past, not on the hour. Weather models publish on the hour and so does every
-    # scheduled task there is, so an installation asking at HH:00:05 asks in the worst second of the
-    # hour, every hour, and all of them ask together. That is what the "Open-Meteo returned no
-    # weather data" line at HH:00:09 in the logs is: not a quota, twenty of these requests back to
-    # back answer without one refusal, but the one moment the provider is least able to answer.
-    # Nothing here is urgent to the second: it rebuilds an hour that has already finished.
+    # At a moment of its own, never a fixed one. Every installation runs this line, so a minute written
+    # here is a minute at which all of them ask the weather service together: at HH:00:05, and then at
+    # HH:07:00, that crowd is what the service had to shed. The phase comes from the entry id, so it is
+    # spread over the user base and stays put across restarts (refresh.py). Nothing here is urgent to
+    # the minute: it rebuilds an hour that has already finished.
     from homeassistant.core import callback
     from homeassistant.helpers.event import async_track_time_change
 
@@ -62,14 +62,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     def _hour_rolled_over(_now) -> None:
         hass.async_create_task(coordinator.async_request_refresh())
 
-    entry.async_on_unload(async_track_time_change(hass, _hour_rolled_over, minute=7, second=0))
+    minute, second = refresh_phase(entry.entry_id)
+    entry.async_on_unload(async_track_time_change(hass, _hour_rolled_over, minute=minute, second=second))
 
-    # Re-project the battery SoC the moment its source entity comes back from unavailable/unknown
+    # Re-project the battery SoC the moment its level, or its capacity, comes back from unavailable/unknown
     # rather than waiting for the 30-minute tick: battery integrations are often briefly unavailable
     # at startup. Armed before the first refresh: that refresh routinely runs before the entity
     # exists, and its arrival right afterwards is the transition this listener catches.
-    soc_entity = {**entry.data, **entry.options}.get(CONF_BATTERY_SOC_ENTITY)
-    if soc_entity:
+    config = {**entry.data, **entry.options}
+    awaited = [config[key] for key in (CONF_BATTERY_SOC_ENTITY, CONF_BATTERY_CAPACITY_ENTITY) if config.get(key)]
+    if awaited:
         from homeassistant.helpers.event import async_track_state_change_event
 
         _UNAVAILABLE = ("unavailable", "unknown")
@@ -85,7 +87,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             if old_state is None or old_state.state in _UNAVAILABLE:
                 hass.async_create_task(coordinator.async_request_refresh())
 
-        entry.async_on_unload(async_track_state_change_event(hass, [soc_entity], _soc_recovered))
+        entry.async_on_unload(async_track_state_change_event(hass, awaited, _soc_recovered))
+
+    # While Home Assistant starts, the refresh below leaves the recorder alone (coordinator._history_ready).
+    # This one, once it has started, brings in everything learned from it.
+    from homeassistant.core import CoreState
+    from homeassistant.helpers.start import async_at_started
+
+    if hass.state is not CoreState.running:
+
+        @callback
+        def _learn(_hass: HomeAssistant) -> None:
+            hass.async_create_task(coordinator.async_request_refresh())
+
+        entry.async_on_unload(async_at_started(hass, _learn))
 
     await coordinator.async_config_entry_first_refresh()
 
@@ -106,8 +121,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # event before processing its queue, so a setup that waits on a recorder write waits on a start
     # that is waiting on it, and Home Assistant cancels the entry after five minutes of that. It also
     # keeps a slow first move off the startup path entirely.
-    from homeassistant.helpers.start import async_at_started
-
     @callback
     def _repair_archive(_hass: HomeAssistant) -> None:
         entry.async_create_background_task(
@@ -120,6 +133,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     websocket.async_register(hass)
     services.async_register_services(hass)
+    export.async_register(hass)
     return True
 
 
@@ -200,7 +214,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     get_instance(hass).async_clear_statistics(
         [external_statistic_id(entry.entry_id, key) for key, _unit, _name in ARCHIVED_SERIES]
     )
-    for name in ("trend", "day_ahead"):
+    for name in ("trend", "day_ahead", "weather", "issued", "gain"):
         await Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.{name}").async_remove()
 
 

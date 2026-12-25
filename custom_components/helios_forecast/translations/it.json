@@ -23,12 +23,14 @@
           "battery_max_discharge_kw": "Potenza massima di scarica della batteria (kW, opzionale)",
           "battery_min_soc": "Riserva della batteria, stato di carica minimo (%, predefinito 10)",
           "battery_efficiency": "Efficienza di andata e ritorno della batteria (%, predefinito 90)",
-          "curtailment_entity": "Segnale di limitazione (sensore binario, input boolean o interruttore, opzionale)"
+          "curtailment_entity": "Segnale di limitazione (sensore binario, input boolean o interruttore, opzionale)",
+          "horizon_profile": "Profilo dell'orizzonte (opzionale, 24 angoli di elevazione ostacolo separati da virgole)"
         },
         "data_description": {
           "production_entity": "Un sensore di energia cumulativa (kWh), ad es. la produzione totale dell'inverter o del contatore. Un sensore di potenza (W) non funzionerà: non ha statistiche di somma a lungo termine, quindi l'apprendimento e l'indice di affidabilità resterebbero inattivi.",
           "battery_soc_entity": "Compila la capacità e questo sensore per attivare la proiezione dello stato di carica. Il consumo di casa è preso dalla dashboard Energia, qui non serve alcun sensore.",
-          "curtailment_entity": "Attivo finché l'inverter è limitato per un motivo che il cielo non spiega: batteria piena, immissione zero, limite di rete. Le ore che segnala non vengono apprese come produzione bassa. Senza di esso, una batteria piena viene comunque rilevata dal sensore di stato di carica e dal tetto dell'inverter."
+          "curtailment_entity": "Attivo finché l'inverter è limitato per un motivo che il cielo non spiega: batteria piena, immissione zero, limite di rete. Le ore che segnala non vengono apprese come produzione bassa. Senza di esso, una batteria piena viene comunque rilevata dal sensore di stato di carica e dal tetto dell'inverter.",
+          "horizon_profile": "Profilo fisico di ombreggiamento dell'orizzonte a 360° come 24 angoli di elevazione degli ostacoli in gradi (da 0 a 90), campionati in senso orario a intervalli di azimut di 15° a partire dal Nord (0°): il 1° valore è a 0° (Nord), il 7° è a 90° (Est), il 13° è a 180° (Sud), il 19° è a 270° (Ovest). Inserire come valori separati da virgole (es. 0, 0, 0, 10, 15, 20, 15, 10, 0...). Sono accettati più valori, a intervalli regolari: 360 significa uno per grado."
         }
       },
       "line": {
@@ -42,7 +44,13 @@
           "tracker": "Inseguitore solare",
           "latitude": "Latitudine per questa linea (opzionale)",
           "longitude": "Longitudine per questa linea (opzionale)",
-          "add_another": "Aggiungi un'altra stringa di pannelli"
+          "add_another": "Aggiungi un'altra stringa di pannelli",
+          "horizon_profile": "Profilo dell'orizzonte (opzionale, 24 angoli di elevazione ostacolo separati da virgole)",
+          "in_series_with_previous": "Collegata in serie con la linea precedente"
+        },
+        "data_description": {
+          "horizon_profile": "Profilo fisico di ombreggiamento dell'orizzonte a 360° come 24 angoli di elevazione degli ostacoli in gradi (da 0 a 90), campionati in senso orario a intervalli di azimut di 15° a partire dal Nord (0°): il 1° valore è a 0° (Nord), il 7° è a 90° (Est), il 13° è a 180° (Sud), il 19° è a 270° (Ovest). Inserire come valori separati da virgole (es. 0, 0, 0, 10, 15, 20, 15, 10, 0...). Sono accettati più valori, a intervalli regolari: 360 significa uno per grado.",
+          "in_series_with_previous": "Le due linee formano una sola stringa su un ingresso dell'inverter: quella meno illuminata frena allora l'altra."
         }
       }
     }
@@ -55,6 +63,8 @@
         "menu_options": {
           "settings": "Modifica impostazioni (posizione, inverter, sensore di produzione, batteria, segnale di limitazione)",
           "lines": "Modifica le stringhe di pannelli",
+          "limits": "Limiti e dettagli della batteria",
+          "weather": "Fonte del meteo",
           "benchmark": "Partecipare al benchmark della comunità"
         }
       },
@@ -93,7 +103,39 @@
           "latitude": "Latitudine per questa linea (opzionale)",
           "longitude": "Longitudine per questa linea (opzionale)",
           "remove_this_line": "Rimuovi questa stringa di pannelli",
-          "add_another": "Aggiungi un'altra stringa di pannelli"
+          "add_another": "Aggiungi un'altra stringa di pannelli",
+          "horizon_profile": "Profilo dell'orizzonte (opzionale, 24 angoli di elevazione ostacolo separati da virgole)",
+          "in_series_with_previous": "Collegata in serie con la linea precedente"
+        },
+        "data_description": {
+          "horizon_profile": "Profilo fisico di ombreggiamento dell'orizzonte a 360° come 24 angoli di elevazione degli ostacoli in gradi (da 0 a 90), campionati in senso orario a intervalli di azimut di 15° a partire dal Nord (0°): il 1° valore è a 0° (Nord), il 7° è a 90° (Est), il 13° è a 180° (Sud), il 19° è a 270° (Ovest). Inserire come valori separati da virgole (es. 0, 0, 0, 10, 15, 20, 15, 10, 0...). Sono accettati più valori, a intervalli regolari: 360 significa uno per grado.",
+          "in_series_with_previous": "Le due linee formano una sola stringa su un ingresso dell'inverter: quella meno illuminata frena allora l'altra."
+        }
+      },
+      "limits": {
+        "title": "Helios Forecast: limiti e dettagli della batteria",
+        "description": "Per impianti limitati, o con impostazioni della batteria che cambiano nel tempo. Lascia tutto vuoto se non ti riguarda.",
+        "data": {
+          "export_limit_kw": "Limite di immissione in rete (kW, 0 = nessuna immissione)",
+          "ac_limit_kw": "Limite di uscita AC dell'inverter (kW, opzionale)",
+          "battery_max_soc": "Stato di carica massimo della batteria (%, opzionale)",
+          "battery_capacity_entity": "Capacità della batteria, da un'entità (opzionale)",
+          "battery_min_soc_entity": "Riserva della batteria, da un'entità (opzionale)",
+          "battery_max_soc_entity": "Stato di carica massimo, da un'entità (opzionale)",
+          "battery_charge_schedule": "Ore di carica forzata (pianificazione, opzionale)",
+          "battery_discharge_schedule": "Ore di scarica forzata (pianificazione, opzionale)"
+        },
+        "data_description": {
+          "export_limit_kw": "La previsione viene quindi limitata a ciò che casa, batteria e rete possono assorbire, e quanto si perde è mostrato a parte. Usa i contatori di rete della tua dashboard Energia. Lascia vuoto se nulla limita la tua immissione. Se hai una batteria, indica anche la sua capacità e il suo livello nelle impostazioni: il limite li attende.",
+          "battery_charge_schedule": "Crea in Home Assistant un aiutante Pianificazione con le tue ore economiche o gratuite e sceglilo qui."
+        }
+      },
+      "weather": {
+        "title": "Helios Forecast: fonte del meteo",
+        "description": "Per chi ha un proprio piano Open-Meteo o un proprio server Open-Meteo. Lascia vuoti entrambi i campi per usare il servizio pubblico gratuito, come quasi tutti. Un indirizzo ha questo aspetto: {example}; con un piano Open-Meteo basta la chiave.",
+        "data": {
+          "weather_url": "Indirizzo del server (facoltativo)",
+          "weather_api_key": "Chiave API (facoltativa)"
         }
       },
       "benchmark": {
@@ -106,6 +148,10 @@
           "benchmark_enabled": "Invia ciò che questo impianto prevede, una volta all'ora, per confrontarlo con ciò che ha realmente prodotto. I risultati sono pubblicati apertamente su {url}. Viaggiano solo la geometria dei pannelli, la curva prevista, la produzione misurata e l'indice di affidabilità: nessun nome di entità, nessun consumo, nessun altro sensore, e le coordinate arrotondate a circa un chilometro. Richiede la 2026.9.5 o successiva, la versione misurata. Disattivato finché non lo attiva."
         }
       }
+    },
+    "error": {
+      "invalid_url": "Questo non è un indirizzo web.",
+      "weather_no_answer": "Non è arrivato alcun dato meteo utilizzabile. Controlla l'indirizzo e la chiave."
     }
   },
   "selector": {
